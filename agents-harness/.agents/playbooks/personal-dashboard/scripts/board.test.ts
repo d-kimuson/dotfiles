@@ -773,16 +773,6 @@ test("本人が書いた見出しは説明に残し、書き戻しても残る",
   assert.match(written.detail, /追記/)
 })
 
-test("`## ブロック理由` は `## Pending の理由` として読み、書き戻すと見出しをそろえる", () => {
-  const legacy = card("a", 1, "A", { description: "説明\n\n## ブロック理由\n待ち" })
-  const view = readCard(legacy)
-  assert.equal(view.pending, "待ち")
-  const written = writeCard(legacy, view)
-  assert.match(written.description ?? "", /## Pending の理由\n待ち/)
-  assert.ok(!(written.description ?? "").includes("ブロック理由"))
-  assert.equal(readCard(written).pending, "待ち")
-})
-
 test("Asia/Tokyo の日付は 23:59 と 00:00 で切り替わる", () => {
   assert.equal(tokyoStamp(new Date("2026-11-29T14:59:00.000Z")), "2026-11-29 23:59")
   assert.equal(tokyoDate(new Date("2026-11-29T14:59:59.999Z")), "2026-11-29")

@@ -9,7 +9,6 @@ export const AGENT_TAG = "Agent"
 export const START_PREFIX = "着手可能 "
 export const DUE_PREFIX = "期日 "
 const PENDING_HEADING = "## Pending の理由"
-const LEGACY_PENDING_HEADING = "## ブロック理由"
 const ASSIGNMENTS_HEADING = "## 担当"
 const RECORDS_HEADING = "## 記録"
 
@@ -69,7 +68,7 @@ const splitSections = (description: string | undefined): Sections => {
   let current: keyof Sections = "detail"
   for (const line of (description ?? "").split("\n")) {
     const heading = line.trim()
-    if (heading === PENDING_HEADING || heading === LEGACY_PENDING_HEADING) current = "pending"
+    if (heading === PENDING_HEADING) current = "pending"
     else if (heading === ASSIGNMENTS_HEADING) current = "assignments"
     else if (heading === RECORDS_HEADING) current = "records"
     // 本人が書いた見出しは、原文のまま本文に残す。
