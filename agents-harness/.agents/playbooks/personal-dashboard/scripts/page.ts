@@ -1,6 +1,6 @@
 // ページ (公開する HTML) と盤面の状態 (kit の base JSON と change log) の変換。I/O を持たない。
 
-export const BOARD_IDS = ["personal-task-board", "personal-learning"] as const
+export const BOARD_IDS = ["personal-task-board"] as const
 export type BoardId = (typeof BOARD_IDS)[number]
 
 export type Color = "gray" | "blue" | "green" | "amber" | "violet" | "red"
@@ -50,15 +50,6 @@ export const BOARDS: Record<BoardId, BoardDef> = {
       { id: ARCHIVED, label: "アーカイブ", color: "gray" },
     ],
   },
-  "personal-learning": {
-    id: "personal-learning",
-    page: "learning",
-    columns: [
-      { id: "backlog", label: "バックログ", color: "violet" },
-      { id: DONE, label: "Done", color: "green" },
-      { id: ARCHIVED, label: "アーカイブ", color: "gray" },
-    ],
-  },
 }
 export const boardOfPage = (page: string): BoardDef | undefined => Object.values(BOARDS).find((b) => b.page === page)
 
@@ -67,7 +58,7 @@ export const emptyKanban = (board: BoardId): Kanban => ({
   columns: BOARDS[board].columns.map((c) => ({ id: c.id, label: c.label, color: c.color, cards: [] })),
 })
 export const emptyPage = (): Page => ({
-  boards: { "personal-task-board": emptyKanban("personal-task-board"), "personal-learning": emptyKanban("personal-learning") },
+  boards: { "personal-task-board": emptyKanban("personal-task-board") },
   changes: {},
 })
 

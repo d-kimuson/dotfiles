@@ -5,11 +5,10 @@
 ## 置き場所
 
 - `~/.agents/state/personal-dashboard/index.md`: マシンごとの入口。置き場、本人に渡す URL、読む・書き戻す・draft を得る・新しく作る方法を持つ。盤面を読み書きするときは、まずこれを読み、そこに書かれた方法で読み書きする
-- 盤面の文書: dev-process-kit 0.4.4 の HTML。カードを持たない空のテンプレートは `node ~/.agents/playbooks/personal-dashboard/scripts/board.ts template <out.html>` で出す。ページはサイドバーで切り替える 3 つがある
+- 盤面の文書: dev-process-kit 0.4.4 の HTML。カードを持たない空のテンプレートは `node ~/.agents/playbooks/personal-dashboard/scripts/board.ts template <out.html>` で出す。ページはサイドバーで切り替える 2 つがある
   - `タスク` (盤面 `personal-task-board`): 列は `todo` (Todo)、`today` (今日やる)、`doing` (進行中)、`blocked` (Pending)、`done` (Done)。進行中の列は「Agent に任せている」フラグで分かれ、本人が進めるカードが上、`Agent` の区切り線の下に Agent に任せたカードが並ぶ
-  - `学習バックログ` (盤面 `personal-learning`): 列は `backlog` (バックログ)、`done` (Done)。retro が積む
   - `Agent Office`: アーカイブ以外のカードの担当のうち `In Progress` の Agent を 3D の事務所に描く。Agent を選ぶとカード・役割・runtime・モデル・セッションが出る。盤面は持たない
-  - どちらの盤面にも、ページが CSS で隠す最後の列 `archived` (アーカイブ) がある。下の「アーカイブ」で Done のカードを移す先である
+  - タスクの盤面には、ページが CSS で隠す最後の列 `archived` (アーカイブ) がある。下の「アーカイブ」で Done のカードを移す先である
 - 盤面の正: 文書の HTML の各 `<dpk-board-kanban>` が持つ base JSON。変更履歴と処理済みの操作範囲 (`addressed`) は同じ HTML の `data-dpk-changes` に入る
 
 本人のページ上での操作は kit の draft に溜まる。Agent が盤面を更新するときは、最新の HTML を読み、`board.ts` で base JSON を書き換えて同じ文書に書き戻す。`board.ts` はファイルか標準入力 (`-`) の HTML だけを扱う。
@@ -25,7 +24,7 @@
 ## 読む
 
 1. `index.md` の方法で最新の文書を読み、HTML を一時ファイルに保存する
-2. `node ~/.agents/playbooks/personal-dashboard/scripts/board.ts show <保存した HTML>` で盤面ごと・列ごとのカードを出す (`--json` を付けると JSON で出す)。1 行目は判定に使う今日の日付 (Asia/Tokyo)。カードの行は `- TASK-<n> <カード id> <題> [タグ] (属性) <リンク>` で、`(属性)` は `確認が必要`、`Agent` (Agent に任せているときだけ)、`着手可能 <日付>`、`期日 <日付>` (Done とアーカイブ以外で過ぎていれば `超過`、今日なら `今日`) の並び。続く字下げ行が本文、`## Pending の理由`、`## 担当` (担当の行)、状況の記録 (`> <日時> <書き手>: <本文>` の行、古い順)、警告 (`! <内容>`)
+2. `node ~/.agents/playbooks/personal-dashboard/scripts/board.ts show <保存した HTML>` で列ごとのカードを出す (`--json` を付けると JSON で出す)。1 行目は判定に使う今日の日付 (Asia/Tokyo)。カードの行は `- TASK-<n> <カード id> <題> [タグ] (属性) <リンク>` で、`(属性)` は `確認が必要`、`Agent` (Agent に任せているときだけ)、`着手可能 <日付>`、`期日 <日付>` (Done とアーカイブ以外で過ぎていれば `超過`、今日なら `今日`) の並び。続く字下げ行が本文、`## Pending の理由`、`## 担当` (担当の行)、状況の記録 (`> <日時> <書き手>: <本文>` の行、古い順)、警告 (`! <内容>`)
 3. `show` はアーカイブの列を枚数だけ出す。アーカイブしたカードの中身は `show <保存した HTML> --archived` で出す
 
 ## 書く
@@ -39,7 +38,7 @@
 
 | intent | すること |
 | --- | --- |
-| `{"op":"add","key":k,"board"?:b,"column":c,"title":t,"detail"?:d,"reason"?:r,"tags"?:[..],"links"?:[{"url","label"?}],"start"?:日付,"due"?:日付,"agent"?:true}` | カードを積む。カード id は `key` から決まり、どの盤面かに同じ `key` のカードがあれば積まない。`board` の既定は `personal-task-board`。`start`・`due`・`agent` は着手可能日・期日・Agent に任せているか |
+| `{"op":"add","key":k,"column":c,"title":t,"detail"?:d,"reason"?:r,"tags"?:[..],"links"?:[{"url","label"?}],"start"?:日付,"due"?:日付,"agent"?:true}` | カードを積む。カード id は `key` から決まり、同じ `key` のカードがあれば積まない。`start`・`due`・`agent` は着手可能日・期日・Agent に任せているか |
 | `{"op":"move","key"?:k,"card"?:id,"column":c,"reason"?:r}` | 列を移す。`blocked` へは `reason` (何を待っているか) が要り、description の `## Pending の理由` になる。`blocked` から出すと `## Pending の理由` を消す |
 | `{"op":"detail","key"?:k,"card"?:id,"text":t}` | description の本文に段落を足す |
 | `{"op":"link","key"?:k,"card"?:id,"url":u,"label"?:l}` | リンクを足す。成果物 (PR やコミット) もここに置く |
@@ -49,7 +48,7 @@
 | `{"op":"start"\|"due","key"?:k,"card"?:id,"date":日付\|null}` | `着手可能 <日付>` か `期日 <日付>` のタグを設定する。`null` で外す |
 | `{"op":"agent","key"?:k,"card"?:id,"on":true\|false}` | Agent に任せているかを設定する (タグ `Agent` の付け外し) |
 | `{"op":"assign","key"?:k,"card"?:id,"status":"In Progress"\|"Done","role":r,"runtime":rt,"model":m,"session"?:s}` | 担当を足すか、同じ担当 (`role`・`runtime`・`session` が同じ) の状態とモデルを変える。形式は下の「担当」 |
-| `{"op":"archive","board"?:b}` | Done 列のうち `確認が必要` タグが無いカードを `archived` 列へ移す。`board` を省くと全盤面 |
+| `{"op":"archive"}` | Done 列のうち `確認が必要` タグが無いカードを `archived` 列へ移す |
 
 - `key`: チケットがあればその URL。無ければ出どころが分かる一意な文字列 (`slack:<channel>/<スレッドの親の ts>`、`session:<handoff の identifier>` など)。URL の `key` は host の大小・fragment・末尾の `/` をそろえてからカード id にする (`board.ts id <key>` で確かめられる)。本人がページで足したカードは `card` に `board.ts show` のカード id を渡す
 - 列は上の「置き場所」のとおり。`today` は本人が選ぶ列で、Agent はカードを `today` へ動かさない。`today` にあるカードの着手は `doing` へ動かす
@@ -65,7 +64,7 @@
 | 属性 | base での表し方 | 意味 | ページでの出方 |
 | --- | --- | --- | --- |
 | 確認が必要 | タグ `確認が必要` | 本人の確認を待っている。列とは別で、カードは動かない | カードの題の上に塗りつぶしのバッジで出て、枠と背景が amber になる。汎用のタグとしては出ない。本人は詳細の「確認が必要にする」/「確認済みにする」ボタンで付け外しする |
-| 着手可能日 | タグ `着手可能 YYYY-MM-DD` | この日から着手できる | カード表面に `着手可能 12/3` の印が出る。今日 (Asia/Tokyo) がこの日より前なら、`todo` と `backlog` のカードは既定で隠れる。当日からは出る。ほかの列のカードは隠さない。ヘッダーの「着手前 N 枚を表示」で隠れたカードも淡く出せる。本人は詳細の着手可能日の欄 (date 入力と解除) で変える |
+| 着手可能日 | タグ `着手可能 YYYY-MM-DD` | この日から着手できる | カード表面に `着手可能 12/3` の印が出る。今日 (Asia/Tokyo) がこの日より前なら、`todo` のカードは既定で隠れる。当日からは出る。ほかの列のカードは隠さない。ヘッダーの「着手前 N 枚を表示」で隠れたカードも淡く出せる。本人は詳細の着手可能日の欄 (date 入力と解除) で変える |
 | 期日 | タグ `期日 YYYY-MM-DD` | この日までに済ませる | カード表面に `期日 12/5` の印が出る。Done とアーカイブ以外のカードは、期日を過ぎると `超過`、当日は `今日` が付き、印と左の帯が色付く。本人は詳細の期日の欄 (date 入力と解除) で変える |
 | Agent に任せている | タグ `Agent` (無ければ本人が進める) | 本人が手で進めるか、Agent に任せるか。担当の有無とは別で、列も変えない | カード表面に `Agent` が出る。進行中 (`doing`) の列では、本人のカードが区切り線の上、`Agent` のカードが下に並ぶ。本人は詳細の「Agent に任せる」/「Agent に任せている」ボタンで切り替える |
 
@@ -126,7 +125,7 @@
 Done 列のカードをまとめて、ページが隠す `archived` 列へ移す。
 
 - ページの Done 列見出しの `アーカイブ` ボタンは、draft を反映した盤面で Done にあり、`確認が必要` タグを持たないカードに対し、確認を挟まずに `archived` 列への `MOVE_CARD` を draft に積む (レビューの反映で base に確定する)
-- Agent がアーカイブするときは、「書く」の手順で `{"op":"archive"}` (盤面を絞るなら `"board": "<盤面>"`) を `intents.json` にして `apply` から書き戻しまでを行う
+- Agent がアーカイブするときは、「書く」の手順で `{"op":"archive"}` を `intents.json` にして `apply` から書き戻しまでを行う
 - `確認が必要` タグを持つカードは、ボタンでも `archive` intent でも Done に残す。本人の確認の前にカードが隠れないためである
 - カードを削除せず `archived` 列へ移すだけなので、カード番号・記録・リンクはそのまま残る。`move` intent で `archived` へは動かせない
 - アーカイブしたカードを盤面に戻すときは、`show --archived` でカード id を調べ、`move` で元の列へ移す。アーカイブしたカードと同じ `key` の `add` は積まず、`skip:` になる

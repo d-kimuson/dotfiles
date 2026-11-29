@@ -52,19 +52,6 @@
       </script>
     </dpk-board-kanban>
   </dpk-page>
-  <dpk-page name="learning" label="学習バックログ">
-    <dpk-board-kanban id="personal-learning">
-      <script type="application/json">
-        {
-          "columns": [
-            { "id": "backlog", "label": "バックログ", "color": "violet", "cards": [] },
-            { "id": "done", "label": "Done", "color": "green", "cards": [] },
-            { "id": "archived", "label": "アーカイブ", "color": "gray", "cards": [] }
-          ]
-        }
-      </script>
-    </dpk-board-kanban>
-  </dpk-page>
   <dpk-page name="office" label="Agent Office">
     <dpk-view-plain>
       <script type="application/json">{ "title": "Agent Office" }</script>
@@ -85,7 +72,7 @@
   const SPLIT = "doing";
   const AGENT_TAG = "Agent";
   // 着手可能日の前に隠すのは、まだ手を付けていない列のカードだけである。
-  const DEFERRABLE = ["todo", "backlog"];
+  const DEFERRABLE = ["todo"];
   const CHECK_TAG = "確認が必要";
   const START_PREFIX = "着手可能 ";
   const DUE_PREFIX = "期日 ";

@@ -36,7 +36,7 @@ const today = "2026-11-29"
 
 const empty = (): Page => parsePage(TEMPLATE)
 const blankView = (over: Partial<CardView> = {}): CardView => ({ detail: "", assignments: [], records: [], check: false, agent: false, warnings: [], ...over })
-const boardOf = (page: Page, id: "personal-task-board" | "personal-learning" = "personal-task-board"): Kanban => page.boards[id]
+const boardOf = (page: Page): Kanban => page.boards["personal-task-board"]
 const columnOf = (kanban: Kanban, id: string) => {
   const column = kanban.columns.find((c) => c.id === id)
   assert.ok(column !== undefined, `列 ${id} が無い`)
@@ -94,6 +94,21 @@ test("テンプレートの base は空の列で、render と parse が往復す
   assert.deepEqual(parsed.boards, withCard.page.boards)
   // 番号は base に明示する (省略すると並び替えで変わる)。
   assert.equal(parsed.boards["personal-task-board"].columns[0]?.cards[0]?.number, 1)
+})
+
+test("テンプレートに無い盤面は読まず、render で今のテンプレートに載せ替えると消える", () => {
+  const extra = `<dpk-page name="retired" label="廃止したページ">
+    <dpk-board-kanban id="personal-retired">
+      <script type="application/json">{ "columns": [{ "id": "todo", "label": "Todo", "cards": [{ "id": "x", "number": 1, "title": "X" }] }] }</script>
+    </dpk-board-kanban>
+  </dpk-page>
+  <dpk-page name="office"`
+  const old = TEMPLATE.replace('<dpk-page name="office"', extra)
+  const page = parsePage(old)
+  assert.deepEqual(Object.keys(page.boards), ["personal-task-board"])
+  const rendered = renderPage(TEMPLATE, page)
+  assert.ok(!rendered.includes("personal-retired"))
+  assert.equal(rendered, renderPage(TEMPLATE, empty()))
 })
 
 test("`<` を含む値でも script を閉じず、往復する", () => {
@@ -597,9 +612,7 @@ test("show はタグ・Agent・担当・記録・アーカイブを人が読め�
 })
 
 test("空の盤面は列だけを持ち、board.html の列の定義と一致する", () => {
-  for (const board of ["personal-task-board", "personal-learning"] as const) {
-    assert.deepEqual(emptyKanban(board).columns.map((c) => c.id), empty().boards[board].columns.map((c) => c.id))
-  }
+  assert.deepEqual(emptyKanban("personal-task-board").columns.map((c) => c.id), boardOf(empty()).columns.map((c) => c.id))
   assert.equal(authorLabel({ id: "agent:claude-code" }), "Claude Code")
   assert.equal(authorLabel({ id: "u_1" }), "本人")
   assert.equal(tokyoStamp(new Date("2026-11-28T13:53:03.254Z")), "2026-11-28 22:53")
@@ -799,16 +812,6 @@ test("archive intent は確認が必要のカードがあっても、移した�
   assert.equal(changesForIntents(page, twice.page, two, twice.skipped).length, 1)
 })
 
-test("add は同じ key のカードが別の盤面にあっても積まない", () => {
-  const learning = applyIntents(empty(), [{ op: "add", key: "k", board: "personal-learning", column: "backlog", title: "学習" }])
-  assert.equal(columnOf(boardOf(learning.page, "personal-learning"), "backlog").cards.length, 1)
-  const again = applyIntents(learning.page, [{ op: "add", key: "k", column: "todo", title: "重複" }])
-  assert.equal(again.skipped.length, 1)
-  assert.match(again.skipped[0]?.reason ?? "", /既にある/)
-  assert.equal(columnOf(boardOf(again.page), "todo").cards.length, 0)
-  assert.equal(columnOf(boardOf(again.page, "personal-learning"), "backlog").cards.length, 1)
-})
-
 test("change log の revisions は直近 20 件だけを残す", () => {
   const page = empty()
   columnOf(boardOf(page), "todo").cards = [card("a", 1, "A")]
@@ -824,8 +827,7 @@ test("change log の revisions は直近 20 件だけを残す", () => {
 
 test("区切りごとに符号化した target の id を読み、盤面とページの食い違いは捨てる", () => {
   assert.deepEqual(parseTargetId("personal-task-board/card/a%2Fb%40c@board"), { board: "personal-task-board", kind: "card", id: "a/b@c" })
-  assert.deepEqual(parseTargetId("personal-learning/column/backlog@learning"), { board: "personal-learning", kind: "column", id: "backlog" })
-  assert.equal(parseTargetId("personal-task-board/card/a@learning"), undefined)
+  assert.equal(parseTargetId("personal-task-board/card/a@office"), undefined)
   assert.equal(parseTargetId("personal-task-board/card/a"), undefined)
   assert.equal(parseTargetId("nope/card/a@board"), undefined)
   assert.equal(parseTargetId("personal-task-board/card/%E0%A4%A@board"), undefined)
