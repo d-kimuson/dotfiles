@@ -12,8 +12,6 @@ const PENDING_HEADING = "## Pending の理由"
 const LEGACY_PENDING_HEADING = "## ブロック理由"
 const ASSIGNMENTS_HEADING = "## 担当"
 const RECORDS_HEADING = "## 記録"
-// 5 回目までの、作業したセッションを並べた節。読むときに担当 (Done) へ移す。
-const LEGACY_SESSIONS_HEADING = "## セッション"
 
 // extra は、記録の下に本人が書いた書式外の行 (字下げの無い行と空行)。原文のまま記録の後ろへ書き戻す。
 export type Note = { at: string; author: string; text: string; extra?: string[] }
@@ -65,16 +63,15 @@ export const shortDate = (date: string): string => `${Number(date.slice(5, 7))}/
 
 const NOTE_LINE = /^- (\d{4}-\d{2}-\d{2} \d{2}:\d{2}) ([^:]+): ?(.*)$/
 
-type Sections = { detail: string[]; pending: string[]; assignments: string[]; records: string[]; sessions: string[] }
+type Sections = { detail: string[]; pending: string[]; assignments: string[]; records: string[] }
 const splitSections = (description: string | undefined): Sections => {
-  const sections: Sections = { detail: [], pending: [], assignments: [], records: [], sessions: [] }
+  const sections: Sections = { detail: [], pending: [], assignments: [], records: [] }
   let current: keyof Sections = "detail"
   for (const line of (description ?? "").split("\n")) {
     const heading = line.trim()
     if (heading === PENDING_HEADING || heading === LEGACY_PENDING_HEADING) current = "pending"
     else if (heading === ASSIGNMENTS_HEADING) current = "assignments"
     else if (heading === RECORDS_HEADING) current = "records"
-    else if (heading === LEGACY_SESSIONS_HEADING) current = "sessions"
     // 本人が書いた見出しは、原文のまま本文に残す。
     else if (/^#{1,6} /.test(heading)) {
       current = "detail"
@@ -119,7 +116,7 @@ const parseRecords = (lines: string[]): { notes: Note[]; preamble: string[] } =>
 export const isAssignmentField = (v: unknown): v is string => typeof v === "string" && v.trim() !== "" && !/[|\n]/.test(v)
 export const normalizeRole = (role: string): string => role.trim().replace(/\s+/g, " ")
 export const RUNTIME = /^[a-z][a-z0-9-]*$/
-// 分からない項目は - と書く。モデルの - は 5 回目までの節から移した担当だけが持つ。
+// 分からない項目は - と書く。
 export const UNKNOWN = "-"
 const WEB_SESSION = /^https:\/\/claude\.ai\/code\/session_[A-Za-z0-9_-]+$/
 export const isSessionValue = (v: unknown): v is string => typeof v === "string" && (WEB_SESSION.test(v) || /^[A-Za-z0-9][A-Za-z0-9._:/-]*$/.test(v))
@@ -142,20 +139,6 @@ const parseAssignments = (lines: string[]): { assignments: Assignment[]; extra: 
     const a = parseAssignment(line)
     if (a === undefined) extra.push(line)
     else assignments.push(a)
-  }
-  return { assignments, extra }
-}
-// 5 回目までの `## セッション` の行 (`<provider> <id>` か web の URL) を、終わった作業の担当として読む。
-const legacyAssignments = (lines: string[]): { assignments: Assignment[]; extra: string[] } => {
-  const assignments: Assignment[] = []
-  const extra: string[] = []
-  for (const line of lines) {
-    const ref = line.trim().replace(/^- /, "")
-    if (ref === "") continue
-    const [provider = "", id, ...rest] = ref.split(/\s+/)
-    if (WEB_SESSION.test(ref)) assignments.push({ status: "Done", role: "作業", runtime: "claude-code", model: UNKNOWN, session: ref })
-    else if (rest.length === 0 && id !== undefined && RUNTIME.test(provider) && isSessionValue(id)) assignments.push({ status: "Done", role: "作業", runtime: provider, model: UNKNOWN, session: id })
-    else extra.push(`- ${ref}`)
   }
   return { assignments, extra }
 }
@@ -184,9 +167,7 @@ export const readCard = (card: Card): CardView => {
   const tags = card.tags ?? []
   const sections = splitSections(card.description)
   const records = parseRecords(sections.records)
-  const current = parseAssignments(sections.assignments)
-  const legacy = legacyAssignments(sections.sessions)
-  const assignments = { assignments: mergeAssignments(current.assignments, legacy.assignments), extra: [...current.extra, ...legacy.extra] }
+  const assignments = parseAssignments(sections.assignments)
   const warnings: string[] = assignments.extra.map((line) => `担当の行を読めない: ${line.trim()}`)
   for (const tag of tags) if (tag !== AGENT_TAG && tag.toLowerCase() === AGENT_TAG.toLowerCase()) warnings.push(`大小だけ違うタグ: ${tag} (Agent に任せるのは ${AGENT_TAG})`)
   const start = tagValue(tags, START_PREFIX)
@@ -207,8 +188,7 @@ export const readCard = (card: Card): CardView => {
     check: tags.includes(CHECK_TAG),
     ...(start.value === undefined ? {} : { start: start.value }),
     ...(due.value === undefined ? {} : { due: due.value }),
-    // 5 回目までは Agent に任せていることを assignee の Agent で表していた。読むときはタグと同じ意味にする。
-    agent: tags.includes(AGENT_TAG) || card.assignee?.trim() === AGENT_TAG,
+    agent: tags.includes(AGENT_TAG),
     warnings,
   }
 }
@@ -256,12 +236,6 @@ export const writeCard = (card: Card, view: CardView): Card => {
   return out
 }
 
-// 5 回目までの形 (assignee・`## セッション` の節) を今の形に移す。移すものが無ければ同じカードを返す。
-export const normalizeCard = (card: Card): { card: Card; migrated: boolean } => {
-  const legacy = card.assignee !== undefined || splitSections(card.description).sessions.some((l) => l.trim() !== "")
-  return legacy ? { card: writeCard(card, readCard(card)), migrated: true } : { card, migrated: false }
-}
-
 // 同じ記録かどうかは日時・書き手・本文で決める。記録の下に足した書式外の行 (extra) は見ない。
 const recordKey = (n: Note): string => `${n.at}\n${n.author}\n${n.text}`
 export const sameRecord = (a: Note, b: Note): boolean => recordKey(a) === recordKey(b)
@@ -292,6 +266,4 @@ export const mergeRecords = (a: Note[], b: Note[]): Note[] => {
   }
   return [...seen.values()].sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : x.author < y.author ? -1 : x.author > y.author ? 1 : x.text < y.text ? -1 : x.text > y.text ? 1 : 0))
 }
-export const authorLabel = (author: { id?: string; name?: string } | undefined): string =>
-  author?.name ?? (author?.id?.startsWith("agent:") === true ? "Claude Code" : "本人")
 export { pad }

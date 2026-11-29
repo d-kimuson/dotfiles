@@ -57,10 +57,6 @@ export const boardOfPage = (page: string): BoardDef | undefined => Object.values
 export const emptyKanban = (board: BoardId): Kanban => ({
   columns: BOARDS[board].columns.map((c) => ({ id: c.id, label: c.label, color: c.color, cards: [] })),
 })
-export const emptyPage = (): Page => ({
-  boards: { "personal-task-board": emptyKanban("personal-task-board") },
-  changes: {},
-})
 
 // HTML に埋め込む JSON は `<` を必ず `\u003c` にする。`</script` も `<!--` も script を閉じさせないため。
 export const embedJson = (value: unknown): string => JSON.stringify(value, null, 2).replace(/</g, "\\u003c")

@@ -56,8 +56,6 @@ const isHttp = isHttpUrl
 
 // 盤面を変える op。未知の op はカードを探す前に拒む。
 const OPS = new Set(["add", "move", "detail", "link", "comment", "check", "start", "due", "agent", "assign", "archive"])
-// 5 回目までの op。旧い手順で送られたときに、置き換え先を示して拒む。
-const RETIRED: Record<string, string> = { session: "assign を使う", owner: "agent を使う" }
 
 // 同じチケットの URL が表記ゆれで別のカードにならないよう、host の大小・fragment・末尾の / をそろえる。
 export const normalizeKey = (key: string): string => {
@@ -141,10 +139,7 @@ export const applyIntents = (page: Page, intents: Intent[], _options: { now?: Da
   const next: Page = structuredClone(page)
   const outcomes: Outcomes = { skipped: [] }
   for (const intent of intents) {
-    if (!OPS.has(intent.op)) {
-      const op = String((intent as { op: string }).op)
-      throw new Error(`unknown op: ${op}${RETIRED[op] === undefined ? "" : ` (${RETIRED[op]})`}`)
-    }
+    if (!OPS.has(intent.op)) throw new Error(`unknown op: ${String((intent as { op: string }).op)}`)
     if (intent.op === "archive") {
       const targets = intent.board === undefined ? [...BOARD_IDS] : [checkBoard(intent.board)]
       for (const board of targets) {
@@ -181,8 +176,6 @@ export const applyIntents = (page: Page, intents: Intent[], _options: { now?: Da
       const title = intent.title.trim()
       if (title === "") throw new Error(`add ${id}: title が空`)
       needReason(intent.column, intent.reason, `add ${id}`)
-      if ((intent as { sessions?: unknown }).sessions !== undefined || (intent as { owner?: unknown }).owner !== undefined)
-        throw new Error(`add ${id}: sessions と owner は使わない (担当は assign、Agent に任せるのは agent)`)
       const tags = (intent.tags ?? []).map((t) => t.trim()).filter((t) => t !== "")
       // 予約したタグを intent の tags に書いたときも、属性と同じ意味にする。
       const tagDate = (prefix: string): string | undefined => {

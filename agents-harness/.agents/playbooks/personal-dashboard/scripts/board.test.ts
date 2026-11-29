@@ -1,20 +1,18 @@
 import assert from "node:assert/strict"
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
-import { applyReview, cardId, changesForIntents, foldDump, normalizePage, pageTemplate, renderText } from "./board.ts"
+import { applyReview, cardId, changesForIntents, pageTemplate, renderText } from "./board.ts"
 import {
   AGENT_TAG,
   assignmentKey,
-  authorLabel,
   CHECK_TAG,
   DUE_PREFIX,
   formatAssignment,
   mergeAssignments,
   mergeRecords,
-  normalizeCard,
   readCard,
   START_PREFIX,
   tokyoDate,
@@ -435,15 +433,13 @@ test("担当は (役割, runtime, セッション) を鍵に、同じなら飛�
     { op: "assign", card: "a", role: "調べる", runtime: "claude-code", model: "claude-opus-5-5", session: url, status: "Done" },
   ])
   assert.deepEqual(readCard(cardOf(boardOf(more.page), "a")).assignments.slice(2).map((a) => a.session), ["-", url])
-  // 書式を壊す値と、旧い形のセッション参照と、廃止した op は拒む。
+  // 書式を壊す値と、旧い形のセッション参照は拒む。
   assert.throws(() => applyIntents(page, [{ ...base, role: "a | b", status: "Done" }]), /role/)
   assert.throws(() => applyIntents(page, [{ ...base, session: "claude-code s1", status: "Done" }]), /board.ts session/)
   assert.throws(() => applyIntents(page, [{ ...base, model: "-", status: "Done" }]), /model/)
   assert.throws(() => applyIntents(page, [{ ...base, status: "Waiting" as "Done" }]), /status/)
   assert.throws(() => applyIntents(page, [{ ...base, session: 123 as unknown as string, status: "Done" }]), /session は文字列/)
   assert.throws(() => applyIntents(page, [{ op: "add", key: "https://example.com/b", column: "todo", title: "B", agent: "false" as unknown as boolean }]), /agent: true か false/)
-  assert.throws(() => applyIntents(page, [{ op: "session", card: "a", session: "x" } as unknown as Intent]), /unknown op: session \(assign を使う\)/)
-  assert.throws(() => applyIntents(page, [{ op: "owner", card: "a", who: "agent" } as unknown as Intent]), /unknown op: owner \(agent を使う\)/)
   assert.equal(normalizeKey("https://Example.com/x/#frag"), "https://example.com/x")
   assert.deepEqual(sessionFromEnv({ CLAUDE_CODE_SESSION_ID: "s1" }), { runtime: "claude-code", session: "s1" })
   assert.deepEqual(sessionFromEnv({ PI_SESSION_ID: "p1" }), { runtime: "pi", session: "p1" })
@@ -478,31 +474,12 @@ test("担当の合わせ方は、鍵を失わず、Done を戻さず、冪等で
   assert.equal(count, 81)
 })
 
-test("5 回目までの assignee と `## セッション` は、書き出すときに Agent のタグと Done の担当へ移す", () => {
-  const legacy = card("a", 1, "A", { assignee: "Agent", description: "説明\n\n## セッション\n- claude-code s1\n- https://claude.ai/code/session_w\n- 読めない 行 です" })
-  const { card: moved, migrated } = normalizeCard(legacy)
-  assert.equal(migrated, true)
-  assert.equal(moved.assignee, undefined)
-  assert.deepEqual(moved.tags, [AGENT_TAG])
-  assert.equal(
-    moved.description,
-    "説明\n\n## 担当\n- Done | 作業 | claude-code | - | s1\n- Done | 作業 | claude-code | - | https://claude.ai/code/session_w\n- 読めない 行 です",
-  )
-  assert.ok(readCard(moved).warnings.some((w) => w.includes("担当の行を読めない")))
-  assert.equal(normalizeCard(moved).migrated, false)
-  // Agent 以外の assignee も消し、タグにはしない。
-  assert.deepEqual(normalizeCard(card("b", 2, "B", { assignee: "山田" })).card, { id: "b", number: 2, title: "B" })
-  // 書き出す前に盤面の全カードへ当て、移したカードを change log に載せる。
+test("レビューで再生した assignee は、書き出すときに消す", () => {
   const page = empty()
-  columnOf(boardOf(page), "todo").cards = [legacy, card("c", 3, "C")]
-  const out = normalizePage(page)
-  assert.deepEqual(out.changes.map((c) => c.title), ["TASK-1 A: 古い形式を移行"])
-  assert.deepEqual(cardOf(boardOf(out.page), "c"), card("c", 3, "C"))
-  // レビューで本人が旧ページの詳細から Agent を assignee に入れても、書き出すときにタグになる。
+  columnOf(boardOf(page), "todo").cards = [card("c", 3, "C")]
   const target = { type: "element", id: "personal-task-board/card/c@board" }
   const reviewed = applyReview(page, brief([action({ id: "w:1", type: "SET_CARD_ASSIGNEE", target, payload: { assignee: "Agent" } })], "w:1"), { now })
-  assert.deepEqual(cardOf(boardOf(reviewed.page), "c").tags, [AGENT_TAG])
-  assert.equal(cardOf(boardOf(reviewed.page), "c").assignee, undefined)
+  assert.deepEqual(cardOf(boardOf(reviewed.page), "c"), card("c", 3, "C"))
 })
 
 test("レビューの古い説明の再生で、Agent が足した担当は消えず、Done は戻らない", () => {
@@ -542,53 +519,6 @@ test("記録は日時順の和集合で、同じ行は 1 つにする", () => {
   assert.deepEqual(mergeRecords([a], [b, a]).map((n) => n.text), ["先", "後"])
 })
 
-test("移行は dump のカード・番号・記録・属性を base に畳む", () => {
-  const dir = mkdtempSync(join(tmpdir(), "ptb-migrate-"))
-  mkdirSync(join(dir, "actions"))
-  mkdirSync(join(dir, "notes"))
-  mkdirSync(join(dir, "attrs"))
-  const put = (collection: string, name: string, value: unknown): void => writeFileSync(join(dir, collection, name), JSON.stringify(value))
-  put("actions", "a1.json", {
-    id: "w:1",
-    type: "ADD_CARD",
-    target: { type: "element", id: "personal-task-board/column/todo@board" },
-    payload: { id: "a", title: "A" },
-    createdAt: "2026-11-27T00:00:00.000Z",
-  })
-  put("actions", "a2.json", {
-    id: "w:2",
-    type: "ADD_CARD",
-    target: { type: "element", id: "personal-task-board/column/done@board" },
-    payload: { id: "b", title: "B" },
-    createdAt: "2026-11-27T00:00:01.000Z",
-  })
-  put("actions", "a3.json", {
-    id: "w:3",
-    type: "SET_CARD_DESCRIPTION",
-    target: { type: "element", id: "personal-task-board/card/a@board" },
-    payload: { description: "説明\n\n## セッション\n- claude-code s1" },
-    createdAt: "2026-11-27T00:00:02.000Z",
-  })
-  put("notes", "n1.json", { board: "personal-task-board", card: "a", body: "記録", author: { id: "agent:claude-code" }, createdAt: "2026-11-28T13:53:03.254Z" })
-  put("attrs", "at1.json", { board: "personal-task-board", card: "a", attr: "owner", value: "agent" })
-  put("attrs", "at2.json", { board: "personal-task-board", card: "b", attr: "due", value: "2026-12-05" })
-  const { page, warnings } = foldDump(dir)
-  assert.deepEqual(warnings, [])
-  const got = cardOf(boardOf(page), "a")
-  assert.equal(got.number, 1)
-  const view = readCard(got)
-  assert.equal(view.detail, "説明")
-  assert.deepEqual(view.assignments, [{ status: "Done", role: "作業", runtime: "claude-code", model: "-", session: "s1" }])
-  assert.deepEqual(view.records, [{ at: "2026-11-28 22:53", author: "Claude Code", text: "記録" }])
-  assert.equal(view.agent, true)
-  const done = cardOf(boardOf(page), "b")
-  assert.equal(done.number, 2)
-  assert.deepEqual(done.tags, [`${DUE_PREFIX}2026-12-05`])
-  // 畳んだページはそのまま HTML にして読み直せる。
-  const html = renderPage(TEMPLATE, page)
-  assert.deepEqual(parsePage(html).boards, page.boards)
-})
-
 test("show はタグ・Agent・担当・記録・アーカイブを人が読める形で出す", () => {
   const page = empty()
   columnOf(boardOf(page), "archived").cards = [card("z", 9, "アーカイブ済み")]
@@ -613,8 +543,6 @@ test("show はタグ・Agent・担当・記録・アーカイブを人が読め�
 
 test("空の盤面は列だけを持ち、board.html の列の定義と一致する", () => {
   assert.deepEqual(emptyKanban("personal-task-board").columns.map((c) => c.id), boardOf(empty()).columns.map((c) => c.id))
-  assert.equal(authorLabel({ id: "agent:claude-code" }), "Claude Code")
-  assert.equal(authorLabel({ id: "u_1" }), "本人")
   assert.equal(tokyoStamp(new Date("2026-11-28T13:53:03.254Z")), "2026-11-28 22:53")
 })
 

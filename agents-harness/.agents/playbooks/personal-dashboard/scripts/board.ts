@@ -1,25 +1,21 @@
 #!/usr/bin/env node
 // 盤面の正は公開する HTML の kit の base JSON。この CLI は base の読み書きと、レビュー (draft action) の反映を担う。
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 import {
   AGENT_TAG,
-  authorLabel,
   CHECK_TAG,
   DUE_PREFIX,
   formatAssignment,
-  isDate,
   mergeAssignments,
   mergeRecords,
-  normalizeCard,
   readCard,
   START_PREFIX,
   tokyoDate,
   tokyoStamp,
   writeCard,
   type CardView,
-  type Note,
 } from "./card.ts"
 import { editsBetween } from "./text-edits.ts"
 import { applyIntents, cardId, sessionFromEnv, type Intent, type Skipped } from "./intents.ts"
@@ -28,8 +24,6 @@ import {
   BOARD_IDS,
   BOARDS,
   DONE,
-  emptyKanban,
-  emptyPage,
   parsePage,
   renderPage,
   type BoardId,
@@ -223,9 +217,6 @@ const changesForActions = (after: Page, actions: DraftAction[], results: Result[
 
 // --- draft の再生 ----------------------------------------------------------
 
-const byCreated = (a: DraftAction, b: DraftAction): number =>
-  a.createdAt === b.createdAt ? (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) : a.createdAt < b.createdAt ? -1 : 1
-
 const groupByBoard = (actions: DraftAction[]): { byBoard: Map<BoardId, DraftAction[]>; orphan: Result[] } => {
   const byBoard = new Map<BoardId, DraftAction[]>(BOARD_IDS.map((b) => [b, []]))
   const orphan: Result[] = []
@@ -271,22 +262,15 @@ const unionSections = (before: Page, after: Page): Page => {
   return after
 }
 
-// 5 回目までの形 (assignee・`## セッション`) のカードを今の形に移す。書き戻すよう、移したカードを change log に載せる。
-export const normalizePage = (page: Page): { page: Page; changes: Change[] } => {
-  const changes: Change[] = []
+// kit の assignee は使わない。レビューで再生した SET_CARD_ASSIGNEE の値も、書き出すときに消す。
+const withoutAssignees = (page: Page): Page => {
   const next: Page = { boards: { ...page.boards }, changes: page.changes }
   for (const board of BOARD_IDS) {
     const kanban = structuredClone(page.boards[board])
-    for (const column of kanban.columns) {
-      column.cards = column.cards.map((card) => {
-        const out = normalizeCard(card)
-        if (out.migrated) changes.push({ id: `migrate-${card.id}`, title: `${cardLabel(out.card, card.id)}: 古い形式を移行`, target: targetOf(board, card.id) })
-        return out.card
-      })
-    }
+    for (const column of kanban.columns) for (const card of column.cards) delete card.assignee
     next.boards[board] = kanban
   }
-  return { page: next, changes }
+  return next
 }
 
 // --- レビューの反映 --------------------------------------------------------
@@ -326,7 +310,7 @@ export function applyReview(before: Page, markdown: string, options: { keep?: st
   const skippedKeep = new Set([...keep, ...autoKeep])
   const draft = brief.draft.filter((a) => !skippedKeep.has(a.id))
   const replayed = replayPage(before, draft)
-  const after = normalizePage(unionSections(before, replayed.page))
+  const after = withoutAssignees(unionSections(before, replayed.page))
   const ids = draft.map((a) => a.id)
   const addressed = mergeAddressed(before.changes.addressed, ids, [...skippedKeep])
   // 見送りが無いときは、brief が示す addressed を計算した値が含むはず。別の端末の brief を先に反映していると計算値の方が広くなる。
@@ -339,8 +323,8 @@ export function applyReview(before: Page, markdown: string, options: { keep?: st
         ? { id: a.id, status: "stale" as const, reason: "kept-add" }
         : (replayed.results.get(a.id) ?? { id: a.id, status: "stale" as const, reason: "target-missing" }),
   )
-  const changes = [...changesForActions(after.page, draft, results), ...after.changes]
-  const page: Page = { boards: after.page.boards, changes: { ...withRevision(after.page.changes, changes, now), addressed } }
+  const changes = changesForActions(after, draft, results)
+  const page: Page = { boards: after.boards, changes: { ...withRevision(after.changes, changes, now), addressed } }
   return { page, results, addressed, comments: brief.comments, handled }
 }
 
@@ -383,134 +367,6 @@ const writeOutput = (html: string, outPath: string): void => {
   mkdirSync(dirname(outPath), { recursive: true })
   writeFileSync(outPath, html)
 }
-const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v)
-
-const readDumpActions = (dumpDir: string): DraftAction[] => {
-  const dir = join(dumpDir, "actions")
-  if (!existsSync(dir)) throw new Error(`${dir} が無い。db の dump (actions・notes・attrs) を渡す`)
-  const actions: DraftAction[] = []
-  for (const file of readdirSync(dir).filter((f) => f.endsWith(".json"))) {
-    const value = readJson(join(dir, file))
-    if (!isObject(value) || typeof value.id !== "string" || typeof value.type !== "string" || typeof value.createdAt !== "string" || !isObject(value.target) || typeof value.target.id !== "string") {
-      console.error(`skip action: ${file} の形が崩れている`)
-      continue
-    }
-    actions.push({
-      id: value.id,
-      type: value.type,
-      target: { type: typeof value.target.type === "string" ? value.target.type : "element", id: value.target.id },
-      payload: isObject(value.payload) ? value.payload : {},
-      createdAt: value.createdAt,
-    })
-  }
-  return actions
-}
-
-const readDumpNotes = (dumpDir: string): { board: BoardId; card: string; body: string; author?: { id?: string; name?: string }; createdAt: string }[] => {
-  const dir = join(dumpDir, "notes")
-  if (!existsSync(dir)) return []
-  const notes: { board: BoardId; card: string; body: string; author?: { id?: string; name?: string }; createdAt: string }[] = []
-  for (const file of readdirSync(dir).filter((f) => f.endsWith(".json"))) {
-    const value = readJson(join(dir, file))
-    if (!isObject(value) || typeof value.board !== "string" || typeof value.card !== "string" || typeof value.body !== "string" || typeof value.createdAt !== "string") {
-      console.error(`skip note: ${file} の形が崩れている`)
-      continue
-    }
-    if (!(BOARD_IDS as readonly string[]).includes(value.board)) {
-      console.error(`skip note: ${file} の board が知らない (${value.board})`)
-      continue
-    }
-    const author = isObject(value.author) ? { ...(typeof value.author.id === "string" ? { id: value.author.id } : {}), ...(typeof value.author.name === "string" ? { name: value.author.name } : {}) } : undefined
-    notes.push({ board: value.board as BoardId, card: value.card, body: value.body, ...(author === undefined ? {} : { author }), createdAt: value.createdAt })
-  }
-  return notes
-}
-
-type DumpAttr = { board: BoardId; card: string; attr: "check" | "start" | "due" | "owner"; value: true | string }
-const readDumpAttrs = (dumpDir: string): DumpAttr[] => {
-  const dir = join(dumpDir, "attrs")
-  if (!existsSync(dir)) return []
-  const attrs: DumpAttr[] = []
-  for (const file of readdirSync(dir).filter((f) => f.endsWith(".json"))) {
-    const value = readJson(join(dir, file))
-    const attr = isObject(value) ? value.attr : undefined
-    const board = isObject(value) ? value.board : undefined
-    const card = isObject(value) ? value.card : undefined
-    if (typeof board !== "string" || !(BOARD_IDS as readonly string[]).includes(board) || typeof card !== "string" || (attr !== "check" && attr !== "start" && attr !== "due" && attr !== "owner")) {
-      console.error(`skip attr: ${file} の形が崩れている`)
-      continue
-    }
-    const raw = isObject(value) ? value.value : undefined
-    if (attr === "check" && raw !== true) {
-      console.error(`skip attr: ${file} の value が true でない`)
-      continue
-    }
-    if (attr === "owner" && raw !== "self" && raw !== "agent") {
-      console.error(`skip attr: ${file} の value が owner でない`)
-      continue
-    }
-    if ((attr === "start" || attr === "due") && !isDate(raw)) {
-      console.error(`skip attr: ${file} の value が日付でない`)
-      continue
-    }
-    attrs.push({ board: board as BoardId, card, attr, value: raw as true | string })
-  }
-  return attrs
-}
-
-// 4 回目の db の dump を base に畳む。再生の規則は kit と同じ (replay) で、comment は base に書かない。
-export const foldDump = (dumpDir: string): { page: Page; warnings: string[] } => {
-  const actions = readDumpActions(dumpDir).sort(byCreated)
-  const page = emptyPage()
-  const warnings: string[] = []
-  const { byBoard } = groupByBoard(actions)
-  for (const board of BOARD_IDS) {
-    const out = replay(emptyKanban(board), board, byBoard.get(board) ?? [])
-    page.boards[board] = out.board
-    for (const result of out.results) if (result.status === "stale") warnings.push(`${board} の ${result.id} (${result.reason}) を適用できなかった`)
-  }
-  const records = new Map<string, Note[]>()
-  for (const note of readDumpNotes(dumpDir)) {
-    const key = `${note.board}/${note.card}`
-    if (findInBoard(page.boards[note.board], note.card) === undefined) {
-      warnings.push(`カードの無いコメント: ${key} ${note.createdAt}`)
-      continue
-    }
-    const at = tokyoStamp(new Date(note.createdAt))
-    records.set(key, [...(records.get(key) ?? []), { at, author: authorLabel(note.author), text: note.body }])
-  }
-  const views = new Map<string, CardView>()
-  const viewOf = (board: BoardId, card: Card): CardView => {
-    const key = `${board}/${card.id}`
-    const cached = views.get(key)
-    if (cached !== undefined) return cached
-    const view = readCard(card)
-    views.set(key, view)
-    return view
-  }
-  for (const attr of readDumpAttrs(dumpDir)) {
-    const found = findInBoard(page.boards[attr.board], attr.card)
-    if (found === undefined) {
-      warnings.push(`カードの無い属性: ${attr.board}~${attr.card}~${attr.attr}`)
-      continue
-    }
-    const view = viewOf(attr.board, found.card)
-    if (attr.attr === "check") view.check = true
-    // 4 回目の db は Agent に任せていることを attr "owner" の値 agent で持っていた。
-    else if (attr.attr === "owner") view.agent = attr.value === "agent"
-    else view[attr.attr] = attr.value as string
-  }
-  for (const board of BOARD_IDS) {
-    for (const column of page.boards[board].columns) {
-      column.cards = column.cards.map((card) => {
-        const view = viewOf(board, card)
-        view.records = mergeRecords(view.records, records.get(`${board}/${card.id}`) ?? [])
-        return writeCard(card, view)
-      })
-    }
-  }
-  return { page, warnings }
-}
 
 // --- CLI -------------------------------------------------------------------
 
@@ -522,8 +378,6 @@ const usage = `usage:
   board.ts review <page.html> <brief.md|draft.json> <out.html> [--keep <id>...]
                                           brief (kit の Copy changes & comments) か kit の draft action の JSON 配列を base に反映し、addressed を更新する。
                                           --keep の id は見送り、draft に残す
-  board.ts migrate-db <dump-dir> <page.html> <out.html>
-                                          4 回目の db の dump (actions・notes・attrs) を base に畳んで HTML を書き出す
   board.ts edits <before.html> <after.html> [--max <n>]
                                           書く前と後の HTML の差分を、順に当てる置き換え (oldText と newText) の JSON 配列で出す。
                                           --max の件数を超えるか範囲を絞れなければ失敗する
@@ -600,10 +454,9 @@ const main = (argv: string[]): void => {
   }
   if (command === "render" && rest[0] !== undefined && rest[1] !== undefined) {
     // 盤面と change log はそのまま、ページの外側を今のテンプレートにする。
-    const normalized = normalizePage(parsePage(readInput(rest[0])))
-    const page: Page = { ...normalized.page, changes: withRevision(normalized.page.changes, normalized.changes, new Date()) }
+    const page = withoutAssignees(parsePage(readInput(rest[0])))
     writeOutput(renderPage(pageTemplate(), page), rest[1])
-    printSummary({ migrated: normalized.changes.length, addressed: page.changes.addressed ?? "" }, rest[1])
+    printSummary({ addressed: page.changes.addressed ?? "" }, rest[1])
     return
   }
   if (command === "apply" && rest[0] !== undefined && rest[1] !== undefined && rest[2] !== undefined) {
@@ -615,9 +468,9 @@ const main = (argv: string[]): void => {
     const now = new Date()
     const result = applyIntents(before, intents as Intent[], { now })
     for (const skipped of result.skipped) console.error(`skip: ${skipped.reason}`)
-    const normalized = normalizePage(result.page)
-    const changes = [...changesForIntents(before, normalized.page, intents as Intent[], result.skipped), ...normalized.changes]
-    const page: Page = { ...normalized.page, changes: withRevision(normalized.page.changes, changes, now) }
+    const after = withoutAssignees(result.page)
+    const changes = changesForIntents(before, after, intents as Intent[], result.skipped)
+    const page: Page = { ...after, changes: withRevision(after.changes, changes, now) }
     writeOutput(renderPage(html, page), rest[2])
     printSummary({ changes: changes.length, skipped: result.skipped.length, addressed: page.changes.addressed ?? "" }, rest[2])
     return
@@ -637,18 +490,6 @@ const main = (argv: string[]): void => {
       },
       rest[2],
     )
-    return
-  }
-  if (command === "migrate-db" && rest[0] !== undefined && rest[1] !== undefined && rest[2] !== undefined) {
-    const { page, warnings } = foldDump(rest[0])
-    for (const warning of warnings) console.error(`warn: ${warning}`)
-    const template = readInput(rest[1])
-    // 移行は base を dump から作り直す。change log はテンプレートのものを残す。
-    const changes = parsePage(template).changes
-    writeOutput(renderPage(template, { ...page, changes }), rest[2])
-    const counts = BOARD_IDS.map((b) => `${b}: ${page.boards[b].columns.map((c) => `${c.id} ${c.cards.length}`).join(", ")}`)
-    console.error(counts.join("\n"))
-    console.log(JSON.stringify({ boards: page.boards, warnings }, null, 2))
     return
   }
   console.error(usage)

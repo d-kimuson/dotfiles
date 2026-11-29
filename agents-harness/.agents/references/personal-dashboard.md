@@ -19,7 +19,7 @@
 
 ## テンプレートが変わったとき
 
-`board.html` か `agent-office.js` が変わったら、「読む」の手順 1 で保存した HTML を `node ~/.agents/playbooks/personal-dashboard/scripts/board.ts render <保存した HTML> <out.html>` で今のテンプレートに載せ替え、「書く」の手順 4 から書き戻す。盤面と変更履歴 (`addressed` を含む) はそのまま残り、古い形式のカードは移行される。`apply` と `review` は、古いテンプレートのページを受け取ると render を求めるエラーで止まる。
+`board.html` か `agent-office.js` が変わったら、「読む」の手順 1 で保存した HTML を `node ~/.agents/playbooks/personal-dashboard/scripts/board.ts render <保存した HTML> <out.html>` で今のテンプレートに載せ替え、「書く」の手順 4 から書き戻す。盤面と変更履歴 (`addressed` を含む) はそのまま残る。`apply` と `review` は、古いテンプレートのページを受け取ると render を求めるエラーで止まる。
 
 ## 読む
 
