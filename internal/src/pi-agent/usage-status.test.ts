@@ -8,7 +8,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises"
+import { mkdtemp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { __usageStatusInternals } from "../../../chezmoi/private_dot_pi/private_agent/extensions/usage-status.ts"
@@ -20,6 +20,8 @@ const {
   resolveXaiAuth,
   parseGrokUsage,
   quotaObservations,
+  subscriptionSnapshots,
+  writeSubscriptionSnapshots,
   buildWidgetLines,
 } = __usageStatusInternals
 
@@ -224,6 +226,58 @@ describe("quotaObservations", () => {
 				{ kind: "additional:GPT-5.4-Codex", usedPercent: 4.5 },
 			],
 		})
+	})
+})
+
+describe("subscriptionSnapshots", () => {
+	it("names each provider's file and keeps its windows", () => {
+		const snapshots = subscriptionSnapshots(
+			quotaObservations(
+				{
+					go: {
+						rolling: { status: "ok", percent: 10, resetsAt: "2026-08-17T05:00:00.000Z" },
+						weekly: { status: "ok", percent: 20, resetsAt: "2026-08-20T00:00:00.000Z" },
+						monthly: { status: "ok", percent: 30, resetsAt: "2026-09-01T00:00:00.000Z" },
+					},
+					codex: { rate_limit: { primary_window: { used_percent: 1.5, reset_at: 1787000000 } } },
+					zai: null,
+					grok: null,
+				},
+				"2026-08-17T00:00:00.000Z",
+			),
+		)
+
+		expect(snapshots.map(({ name }) => name)).toEqual(["opencode-go", "codex"])
+		expect(snapshots[1]?.snapshot).toEqual({
+			schemaVersion: 1,
+			provider: "codex",
+			observedAt: "2026-08-17T00:00:00.000Z",
+			windows: [{ kind: "primary", usedPercent: 1.5, resetAt: new Date(1787000000 * 1000).toISOString() }],
+		})
+	})
+})
+
+describe("writeSubscriptionSnapshots", () => {
+	let root = ""
+
+	beforeEach(async () => {
+		root = await mkdtemp(testRootPrefix)
+	})
+
+	afterEach(async () => {
+		await rm(root, { recursive: true, force: true })
+	})
+
+	it("overwrites only the files of the given snapshots", async () => {
+		const previous = { schemaVersion: 1, provider: "codex", observedAt: "2026-08-16T00:00:00.000Z", windows: [] }
+		await writeFile(path.join(root, "codex.json"), JSON.stringify(previous))
+		const zai = { schemaVersion: 1 as const, provider: "zai", observedAt: "2026-08-17T00:00:00.000Z", windows: [] }
+
+		await writeSubscriptionSnapshots([{ name: "zai", snapshot: zai }], root)
+
+		expect((await readdir(root)).sort()).toEqual(["codex.json", "zai.json"])
+		expect(JSON.parse(await readFile(path.join(root, "codex.json"), "utf8"))).toEqual(previous)
+		expect(JSON.parse(await readFile(path.join(root, "zai.json"), "utf8"))).toEqual(zai)
 	})
 })
 

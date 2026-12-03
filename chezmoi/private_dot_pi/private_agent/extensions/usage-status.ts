@@ -38,7 +38,7 @@
  * A browser-like User-Agent is required (Cloudflare / WAF).
  */
 
-import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -48,6 +48,13 @@ const REFRESH_INTERVAL_MS = 10 * 60 * 1000;
 const QUOTA_OBSERVATION_ROOT = join(homedir(), ".local", "share", "chezmoi", "observe", "llm-usage", "state", "quota");
 const QUOTA_CONFIG_PATH = join(homedir(), ".local", "share", "chezmoi", "observe", "llm-usage", "state", "quota-config.json");
 const QUOTA_ACCOUNT_ALIAS = "default";
+const SUBSCRIPTION_STATE_ROOT = join(homedir(), ".agents", "state", "subscriptions");
+const SUBSCRIPTION_STATE_NAMES: Readonly<Record<string, string>> = {
+	"opencode-go": "opencode-go",
+	"openai-codex": "codex",
+	zai: "zai",
+	xai: "xai",
+};
 
 const BROWSER_USER_AGENT =
 	"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
@@ -714,6 +721,41 @@ const appendQuotaObservations = async (observations: QuotaObservation[]): Promis
 	});
 };
 
+type SubscriptionSnapshot = {
+	readonly schemaVersion: 1;
+	readonly provider: string;
+	readonly observedAt: string;
+	readonly windows: readonly QuotaObservationWindow[];
+};
+
+type NamedSubscriptionSnapshot = { readonly name: string; readonly snapshot: SubscriptionSnapshot };
+
+/** Maps each observation to ~/.agents/state/subscriptions/<name>.json; providers without a name are skipped. */
+const subscriptionSnapshots = (observations: readonly QuotaObservation[]): readonly NamedSubscriptionSnapshot[] =>
+	observations.flatMap((observation) => {
+		const name = SUBSCRIPTION_STATE_NAMES[observation.provider];
+		if (!name) return [];
+		return [{
+			name,
+			snapshot: { schemaVersion: 1, provider: name, observedAt: observation.observedAt, windows: [...observation.windows] },
+		}];
+	});
+
+/** A provider whose fetch failed has no observation, so its file keeps the previous snapshot. */
+const writeSubscriptionSnapshots = async (
+	snapshots: readonly NamedSubscriptionSnapshot[],
+	root: string = SUBSCRIPTION_STATE_ROOT,
+): Promise<void> => {
+	if (snapshots.length === 0) return;
+	await mkdir(root, { recursive: true, mode: 0o700 });
+	for (const { name, snapshot } of snapshots) {
+		const outputPath = join(root, `${name}.json`);
+		const tempPath = `${outputPath}.${process.pid}.tmp`;
+		await writeFile(tempPath, JSON.stringify(snapshot, null, 2) + "\n", { encoding: "utf-8", mode: 0o600 });
+		await rename(tempPath, outputPath);
+	}
+};
+
 // --- Pace / formatting helpers (mirrors ~/.claude/statusline.sh) ---
 
 /**
@@ -947,6 +989,8 @@ export const __usageStatusInternals = {
 	resolveXaiAuth,
 	parseGrokUsage,
 	quotaObservations,
+	subscriptionSnapshots,
+	writeSubscriptionSnapshots,
 	calcElapsedPercent,
 	paceTone,
 	formatWindowSeconds,
@@ -1035,12 +1079,16 @@ export default function usageStatusExtension(pi: ExtensionAPI) {
 		try {
 			const { errors: _errors, ...fetched } = await fetchAll();
 			const { go, codex, zai, grok } = fetched;
+			const observations = quotaObservations(fetched, new Date().toISOString(), await resolveQuotaAccountAliases());
 			try {
-				await appendQuotaObservations(
-					quotaObservations(fetched, new Date().toISOString(), await resolveQuotaAccountAliases()),
-				);
+				await appendQuotaObservations(observations);
 			} catch (error) {
 				console.warn(`usage quota observation write failed: ${error instanceof Error ? error.message : String(error)}`);
+			}
+			try {
+				await writeSubscriptionSnapshots(subscriptionSnapshots(observations));
+			} catch (error) {
+				console.warn(`subscription snapshot write failed: ${error instanceof Error ? error.message : String(error)}`);
 			}
 			if (go) last.go = go;
 			if (codex) last.codex = codex;

@@ -140,6 +140,58 @@ pace_color() {
   fi
 }
 
+# --- Subscription snapshot (~/.agents/state/subscriptions/agy.json) ---
+# Keeps the previous file when the input has no enabled quota bucket.
+# A session re-renders with values from its last response, so the input is merged into the previous file per window.
+subscription_dir="$HOME/.agents/state/subscriptions"
+subscription_file="$subscription_dir/agy.json"
+subscription_snapshot=""
+if [ -n "$input" ]; then
+  subscription_prev=$(jq -sc 'if length == 1 and (.[0] | type) == "object" and (.[0].windows | type) == "array" then .[0].windows | map(select(type == "object" and (.kind | type) == "string")) else null end' "$subscription_file" 2>/dev/null)
+  subscription_snapshot=$(printf '%s' "$input" | jq \
+    --arg observedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    --argjson prev "${subscription_prev:-null}" '
+    def epoch: try (sub("\\.[0-9]+"; "") | fromdateiso8601) catch null;
+    def merge_windows($prev):
+      (if ($prev | type) == "array" then $prev else [] end) as $prev |
+      . as $current |
+      [
+        ($current[] | . as $c | ([$prev[] | select(.kind == $c.kind)][0]) as $o |
+          if $o == null or ($c.resetAt | epoch) == null or ($o.resetAt | epoch) == null then $c
+          elif (($c.resetAt | epoch) - ($o.resetAt | epoch)) > 300 then $c
+          elif (($o.resetAt | epoch) - ($c.resetAt | epoch)) > 300 then $o
+          elif (($o.usedPercent // -1) > ($c.usedPercent // -1)) then $o
+          else $c
+          end),
+        ($prev[] | select(.kind as $k | ($current | map(.kind) | index($k)) == null)
+          | select(((.resetAt | epoch) // 0) > now))
+      ];
+    def reset_at:
+      if (.reset_time | type == "string") and (.reset_time | length > 0) then (.reset_time | sub("\\.[0-9]+Z$"; "Z"))
+      elif (.reset_in_seconds | type == "number") then (now + .reset_in_seconds | floor | todateiso8601)
+      else null
+      end;
+
+    [
+      (if type == "object" then .quota else null end | if type == "object" then to_entries[] else empty end)
+      | select((.key | type == "string") and (.value | type == "object" and (.disabled // false | not)))
+      | if (.value.remaining_fraction | type == "number") then
+          { kind: .key, usedPercent: ((1 - .value.remaining_fraction) * 10000 | round / 100), resetAt: (.value | reset_at) }
+        elif (.value.remaining_amount | type == "number") then
+          { kind: .key, usedPercent: null, remainingAmount: .value.remaining_amount, resetAt: (.value | reset_at) }
+        else
+          empty
+        end
+    ]
+    | if length > 0 then {schemaVersion: 1, provider: "agy", observedAt: $observedAt, windows: merge_windows($prev)} else empty end
+  ' 2>/dev/null || true)
+fi
+if [ -n "$subscription_snapshot" ] && mkdir -p "$subscription_dir" 2>/dev/null; then
+  subscription_tmp="$subscription_file.$$.tmp"
+  trap 'rm -f "$subscription_tmp"' EXIT
+  { printf '%s\n' "$subscription_snapshot" > "$subscription_tmp" && mv -f "$subscription_tmp" "$subscription_file"; } 2>/dev/null
+fi
+
 # --- Output lines 1-3 ---
 if [ -n "$agy_version" ]; then
   echo "agy@${agy_version} at ${display_dir}"

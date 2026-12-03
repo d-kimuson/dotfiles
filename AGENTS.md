@@ -74,6 +74,7 @@ Always read every reference relevant to the task before making changes.
 | Claude Code・Codex・Pi・Command Code の設定を変更する | `docs/coding-agents.md` |
 | 設定変更を反映する、初期セットアップや更新をする | `docs/commands.md` |
 | LLM 利用量の観測や集計を変更する | `docs/features/llm-usage-observation.md` |
+| statusline や Pi の拡張が保存する rate limit (`~/.agents/state/subscriptions/`) を読む・変更する | `docs/features/subscription-snapshot.md` |
 | ローカル LLM のサーバやモデルを変更・運用する | `docs/features/local-llm.md` |
 | 不審な通信や設定変更があり、侵害の痕跡を調べる | `docs/compromise-investigation.md` |
 | コマンドやツールが想定外に失敗する | `.agents/troubleshots/` |

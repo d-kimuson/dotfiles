@@ -109,6 +109,47 @@ if [ -n "$seven_reset_epoch" ] && [ "$seven_reset_epoch" != "null" ]; then
   seven_elapsed_pct=$(calc_elapsed_pct "$seven_reset_epoch" 604800)
 fi
 
+# --- Subscription snapshot (~/.agents/state/subscriptions/claude-code.json) ---
+# Keeps the previous file when the input has no rate limits (non-subscription login, before the first response).
+# An idle session re-renders with values from its last response, so the input is merged into the previous file per window.
+subscription_dir="$HOME/.agents/state/subscriptions"
+subscription_file="$subscription_dir/claude-code.json"
+subscription_prev=$(jq -sc 'if length == 1 and (.[0] | type) == "object" and (.[0].windows | type) == "array" then .[0].windows | map(select(type == "object" and (.kind | type) == "string")) else null end' "$subscription_file" 2>/dev/null)
+subscription_snapshot=$(echo "$input" | jq \
+  --arg observedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+  --argjson prev "${subscription_prev:-null}" '
+  def epoch: try (sub("\\.[0-9]+"; "") | fromdateiso8601) catch null;
+  def merge_windows($prev):
+    (if ($prev | type) == "array" then $prev else [] end) as $prev |
+    . as $current |
+    [
+      ($current[] | . as $c | ([$prev[] | select(.kind == $c.kind)][0]) as $o |
+        if $o == null or ($c.resetAt | epoch) == null or ($o.resetAt | epoch) == null then $c
+        elif (($c.resetAt | epoch) - ($o.resetAt | epoch)) > 300 then $c
+        elif (($o.resetAt | epoch) - ($c.resetAt | epoch)) > 300 then $o
+        elif (($o.usedPercent // -1) > ($c.usedPercent // -1)) then $o
+        else $c
+        end),
+      ($prev[] | select(.kind as $k | ($current | map(.kind) | index($k)) == null)
+        | select(((.resetAt | epoch) // 0) > now))
+    ];
+  [
+    (.rate_limits | if type == "object" then to_entries[] else empty end)
+    | select(.value | type == "object" and (.used_percentage | type == "number"))
+    | {
+        kind: ({five_hour: "rolling-5h", seven_day: "weekly"}[.key] // .key),
+        usedPercent: .value.used_percentage,
+        resetAt: (if (.value.resets_at | type == "number") then (.value.resets_at | floor | todateiso8601) else null end)
+      }
+  ]
+  | if length > 0 then {schemaVersion: 1, provider: "claude-code", observedAt: $observedAt, windows: merge_windows($prev)} else empty end
+' 2>/dev/null)
+if [ -n "$subscription_snapshot" ] && mkdir -p "$subscription_dir" 2>/dev/null; then
+  subscription_tmp="$subscription_file.$$.tmp"
+  trap 'rm -f "$subscription_tmp"' EXIT
+  { printf '%s\n' "$subscription_snapshot" > "$subscription_tmp" && mv -f "$subscription_tmp" "$subscription_file"; } 2>/dev/null
+fi
+
 # --- Output ---
 version_prefix=""
 [ -n "$claude_version" ] && version_prefix="claude-code@${claude_version} at "

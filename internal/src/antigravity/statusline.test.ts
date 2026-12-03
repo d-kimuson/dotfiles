@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process"
-import { mkdtempSync, rmSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
@@ -212,5 +212,49 @@ describe("antigravity statusline.sh", () => {
     })
     expect(nullModel.status).toBe(0)
     expect(nullModel.stdout).toBe("agy@1.5.16 at ~\n🧠 ░░░░░░░░░░ 0% | unknown\n")
+  })
+  it("saves enabled quota buckets to ~/.agents/state/subscriptions/agy.json and keeps it when the input has none", () => {
+    const home = createTempDir()
+    const snapshotPath = path.join(home, ".agents/state/subscriptions/agy.json")
+
+    runStatusline(
+      {
+        quota: {
+          "gemini-5h": { remaining_fraction: 0.9, reset_time: "2026-12-10T00:00:00Z" },
+          "credits-pool": { remaining_amount: 420 },
+          "disabled-bucket": { remaining_fraction: 0.1, disabled: true },
+        },
+      },
+      { HOME: home }
+    )
+    const saved: unknown = JSON.parse(readFileSync(snapshotPath, "utf-8"))
+    expect(saved).toEqual({
+      schemaVersion: 1,
+      provider: "agy",
+      observedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/),
+      windows: [
+        { kind: "gemini-5h", usedPercent: 10, resetAt: "2026-12-10T00:00:00Z" },
+        { kind: "credits-pool", usedPercent: null, remainingAmount: 420, resetAt: null },
+      ],
+    })
+
+    runStatusline({ quota: {} }, { HOME: home })
+    expect(JSON.parse(readFileSync(snapshotPath, "utf-8"))).toEqual(saved)
+  })
+
+  it("does not create the snapshot when stdin is invalid", () => {
+    const home = createTempDir()
+    runStatusline("not json", { HOME: home })
+    expect(existsSync(path.join(home, ".agents/state/subscriptions/agy.json"))).toBe(false)
+  })
+  it("keeps the higher usage when reset_in_seconds shifts within the same window", () => {
+    const home = createTempDir()
+    runStatusline({ quota: { "gemini-5h": { remaining_fraction: 0.5, reset_in_seconds: 3600 } } }, { HOME: home })
+    runStatusline({ quota: { "gemini-5h": { remaining_fraction: 0.8, reset_in_seconds: 3500 } } }, { HOME: home })
+
+    const saved = JSON.parse(
+      readFileSync(path.join(home, ".agents/state/subscriptions/agy.json"), "utf-8")
+    ) as { windows: { kind: string; usedPercent: number }[] }
+    expect(saved.windows).toMatchObject([{ kind: "gemini-5h", usedPercent: 50 }])
   })
 })
