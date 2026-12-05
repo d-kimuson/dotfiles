@@ -257,4 +257,16 @@ describe("antigravity statusline.sh", () => {
     ) as { windows: { kind: string; usedPercent: number }[] }
     expect(saved.windows).toMatchObject([{ kind: "gemini-5h", usedPercent: 50 }])
   })
+  it("saves a null resetAt for an unused bucket that reports the Unix epoch", () => {
+    const home = createTempDir()
+    runStatusline(
+      { quota: { "3p-5h": { remaining_fraction: 1, reset_time: "1970-01-01T00:00:00Z", reset_in_seconds: 0 } } },
+      { HOME: home }
+    )
+
+    const saved = JSON.parse(
+      readFileSync(path.join(home, ".agents/state/subscriptions/agy.json"), "utf-8")
+    ) as { windows: unknown[] }
+    expect(saved.windows).toEqual([{ kind: "3p-5h", usedPercent: 0, resetAt: null }])
+  })
 })

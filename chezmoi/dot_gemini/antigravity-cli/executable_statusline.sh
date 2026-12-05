@@ -166,11 +166,11 @@ if [ -n "$input" ]; then
         ($prev[] | select(.kind as $k | ($current | map(.kind) | index($k)) == null)
           | select(((.resetAt | epoch) // 0) > now))
       ];
+    # An unused bucket reports the Unix epoch as its reset time.
     def reset_at:
-      if (.reset_time | type == "string") and (.reset_time | length > 0) then (.reset_time | sub("\\.[0-9]+Z$"; "Z"))
-      elif (.reset_in_seconds | type == "number") then (now + .reset_in_seconds | floor | todateiso8601)
-      else null
-      end;
+      ((.reset_time | if type == "string" then sub("\\.[0-9]+Z$"; "Z") else null end) as $time |
+        if ($time | epoch // 0) > 0 then $time else null end)
+      // (if (.reset_in_seconds | type == "number") and .reset_in_seconds > 0 then (now + .reset_in_seconds | floor | todateiso8601) else null end);
 
     [
       (if type == "object" then .quota else null end | if type == "object" then to_entries[] else empty end)
