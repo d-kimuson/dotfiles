@@ -1,0 +1,26 @@
+name: opening-a-pr
+description: "worktree 上の小さく整理されたコミットから、規約に沿った ready 状態の PR を作成する"
+references: []
+todos:
+  - type: plain
+    content: |
+      trunk から分岐した git worktree で作業し、無関係な変更を混ぜない。小さくマージ可能なコミット単位にリベースする。
+  - type: skill
+    skill: deslop
+  - type: plain
+    content: |
+      規約に従ったタイトルと 40 行未満の本文で、ドラフトではなく ready 状態の PR を作成する。
+prompt: |
+  他のすべての Playbook の末尾で呼び出される。
+
+  - タイトル規約: `type(scope): subject` とし、変更を象徴する実在のシンボルがある場合はその名前を含める。
+  - 本文規約: 1 分で読める 40 行未満のブリーフィングとして、以下の `##` 見出しをこの順で並べ、空のセクションは省略する。
+    - `## Why`
+    - `## What changed`
+    - `## Scope`
+    - `## Tradeoffs`（レビュワーが疑問に思う却下案のみ記載する）
+    - `## Blast Radius`
+    - `## Verification`
+  - フォローアップ PR はベースブランチでスタックする。
+  - PR 作成手段: 実行環境の PR ツールを `draft: false` で使用して ready 状態で作成する。ツールが無い場合は `--draft` なしの `gh pr create` を使用する。
+  - PR を作成しても babysit は開始しない。

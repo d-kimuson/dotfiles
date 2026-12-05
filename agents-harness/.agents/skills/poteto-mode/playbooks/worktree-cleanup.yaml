@@ -1,0 +1,52 @@
+name: worktree-cleanup
+description: "アクティブセッションと未コミット変更を厳格に保護しつつ、不要な git worktree・シミュレータ・キャッシュを安全に整理する"
+references:
+  - principles/build-the-lever
+  - principles/encode-lessons-in-structure
+  - principles/prove-it-works
+  - principles/guard-the-context-window
+todos:
+  - type: plain
+    content: |
+      df -h / で現状を記録し、scripts/worktree-audit.sh [-b <pr-base-ref>] [repo-path] を実行して worktree の分類一覧を取得する（履歴走査は遅いためバックグラウンド実行する）。
+  - type: plain
+    content: |
+      poteto-mode board list およびユーザー確認によりアクティブセッションの一覧を取得し、監査結果の候補と突き合わせる。
+  - type: agent
+    role: scout
+    worktree: false
+    readonly: true
+    when: "verify-recent-chat 行や判断に迷う worktree がある場合"
+    content: |
+      同一ワークスペースの SubAgent（読み取り専用）を並列展開し、poteto-mode のセッションファイル（~/.agents/poteto-mode/sessions/）および利用中 CLI のセッション履歴（参照可能な場合）を読ませて使用状況と関連する兄弟 worktree を確認させる。
+  - type: plain
+    content: |
+      不可逆なデータ損失がある項目（wip:N の未コミット変更や使用中 worktree）で停止してユーザーに差分を示し判断を仰ぎ、クリーン・マージ済み・未使用の削除対象セットを確定する。
+  - type: plain
+    content: |
+      確定した worktree を git worktree remove --force <path>（残留ビルド成果物は rm -rf）で削除して git worktree prune を実行し、df -h / と git worktree list で確認する。
+  - type: plain
+    content: |
+      必要に応じてシミュレータや Xcode / IDE / パッケージキャッシュを整理し、前後の df -h / と結果を報告する。
+prompt: |
+  本 Playbook はコードレビューの安全網なしでユーザー状態を削除する唯一の Playbook であり、以下の各ゲート自体がレビューの役割を果たす。
+
+  - スナップショットと監査スクリプト:
+    - `principles/build-the-lever` に従い `scripts/worktree-audit.sh [-b <pr-base-ref>] [repo-path]` を使用する。`-b` 省略時は `origin/HEAD` 基準で `MERGED` を判定するため、別ブランチ向け PR がある場合は `-b origin/<branch>` を渡す。
+    - `principles/encode-lessons-in-structure` に従い、worktree のパスは必ず `git worktree list` から取得し手打ちしない（手打ちの相対パスや推測パスは、別ディレクトリ配下に配置された worktree を見落とすため）。
+    - サイズ・経過日数・マージ状態・未コミット作業・PR 状態・最後に触れたセッションで各 worktree を分類し、推奨バケットを算出する。
+  - 権威ある真実源（バケットは助言であり許可ではない）:
+    - `principles/prove-it-works` に従い、`poteto-mode board list` およびユーザー確認で得たアクティブセッションこそが実成果物である。全候補と突き合わせ、監査スクリプトが `safe` と判定した worktree でもアクティブなセッションが使用している場合はセッション側が優先する。
+  - 削除前の使用状況確認:
+    - `principles/guard-the-context-window` に従い、大容量のセッション履歴は同一ワークスペースの SubAgent（読み取り専用）を並列展開して読ませ、セッションがアクティブまたは継続中か、どの worktree に触れているかを報告させる。
+    - アクティブなセッションがバックグラウンドエージェント経由で arena や再現用ツリーを兄弟 worktree に展開している場合、一覧に明示されていなくても使用中とみなす。各エージェントのロールは `models.json` のロール（`scout` / `cheap-worker` / `worker` 等）から作業内容に応じて選定する。
+  - 不可逆損失ゲート:
+    - `wip:N` は追跡中の未コミット編集が N 件ある状態を示す。クリーンな worktree はブランチから復元できるが未コミット作業は失われるため、必ず差分を見せてユーザーの判断を待つ。
+    - `scratch:N` は未追跡の一時ファイルであり削除してよいが、対象ファイル名を明示する。
+    - クリーン・マージ済み・未使用の worktree は自律的に削除してよく、`wip` と使用中は必ず一時停止する。
+  - worktree の削除手順:
+    - 各パスに対し `git worktree remove --force <path>` を実行する。無視対象のビルド成果物によりディレクトリが残る場合は `rm -rf` で削除し、その後 `git worktree prune` を実行する。ブランチ ref は残るためコミットは失われない。
+  - シミュレータとその他の容量回収:
+    - シミュレータは `xcrun simctl --set testing delete all`（XCTestDevices クローン）、`xcrun simctl delete unavailable`、および `xcrun simctl runtime list` で確認した古いランタイムの `xcrun simctl runtime delete <id>` を実行する。
+    - さらに必要な場合は、Xcode の `DerivedData` と `iOS DeviceSupport`、IDE・エディタの一時キャッシュやスナップショット、パッケージキャッシュ（pnpm, uv, brew, yarn）を対象とする。ユーザーが保持を指示したキャッシュは削除しない。
+  - 出力形式: 前後の `df -h /` と回収容量、削除した worktree 一覧、および保留した各 worktree の 1 行理由（どのセッションが使用中か、または未コミット変更があるか）を報告する。

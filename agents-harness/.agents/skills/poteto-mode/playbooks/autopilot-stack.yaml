@@ -1,0 +1,24 @@
+name: autopilot-stack
+description: "autopilot-full の手順で検証済み・グリーン CI まで進め、依存 PR のみスタックしてマージせず引き渡す"
+references: []
+todos:
+  - type: playbook
+    playbook: autopilot-full
+  - type: plain
+    content: |
+      マージ工程の代わりに、各 PR が現在の head で検証済みかつグリーン CI になった時点で停止し、PR 群をオペレーターへ引き渡す。
+  - type: plain
+    content: |
+      マージ済み一覧の代わりに、各 PR とその判定の一覧をオペレーターへ報告する。
+prompt: |
+  `autopilot-full` を実行するが、マージは行わない。以下の 2 点で `autopilot-full` の手順を上書きする。
+
+  - マージの代わりに検証済みで停止する（`autopilot-full` のマージ工程を置換）:
+    - 各 PR が現在の head で検証済みかつグリーン CI になった時点で停止し、PR 群をオペレーターへ引き渡す。
+    - 引き渡し後は、オペレーターの go なしに誰も push しない。
+    - 利用中 CLI に `/loop` のような定期実行・監視機能を設定する場合は、すべてのティックプロンプトに本 Playbook（`autopilot-stack`）を明記し、毎ティックで非マージ規約を認識させる。
+  - 別の PR の上に構築される場合のみスタックする（`autopilot-full` の非スタック規約に対する唯一の例外）:
+    - `opening-a-pr` に従い、trunk ではなく親 PR のブランチをベースとする。
+    - `autopilot-full` における trunk リベースの代わりに、各 PR は親 PR のブランチへリベースし、スタックのルート PR のみ trunk へリベースする。
+    - 下位 PR に新しい head ができたら上位 PR をリスタックする。リスタック後も `git patch-id` が変わらない PR は既存の判定を維持する。
+  - 出力形式: マージ済み一覧の代わりに、各 PR とその判定を列挙して報告する。

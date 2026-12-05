@@ -1,0 +1,36 @@
+name: runtime-forensics
+description: "実行中プロセスから生のプロファイルやトレースを採取・計装し、ソース箇所まで特定した根拠付き診断を行う"
+references:
+  - principles/guard-the-context-window
+todos:
+  - type: plain
+    content: |
+      プロジェクトの検証スキル、または利用可能なブラウザ・CLI 操作手段で実行中プロセスから生のシグナルを取得する（スピンするプロセスなら CPU プロファイル、リークならヒープスナップショット、表示崩れなら CDP トレース）。推測ではなく実際のアーティファクトを取る。
+  - type: agent
+    role: scout
+    worktree: false
+    readonly: true
+    when: "採取したアーティファクトが大きく、メインコンテキストを圧迫する場合"
+    content: |
+      同一ワークスペースの読み取り専用 SubAgent へ大きなアーティファクトのパースと決定的な証拠の抽出を委譲し、メインスレッドには絞り込んだ所見のみを保持する（principles/guard-the-context-window）。
+  - type: plain
+    content: |
+      アーティファクトを決定的な証拠（ホットパス上の関数、リークオブジェクトから GC ルートへのリテイナーチェーン、入力なしで発火するループ）へ絞り込む。
+  - type: plain
+    content: |
+      仮説を信じる前にメカニズムを証明する。実行中プロセスへの CDP eval による計装注入、またはリロードなしのライブコードホットフィックスで仮説を低コストに検証する。
+  - type: plain
+    content: |
+      所見をソースコードへ対応付ける（ファイル、シンボル、メモリ確保やスケジュールを行っている行）。
+  - type: plain
+    content: |
+      スループットチェックポイントを 1 行で記載する（`throughput checkpoint: n/a, read-only forensics`）。
+prompt: |
+  診断を所有する。ソースコードから推測せず、実行中プロセスを計装する。成果物は根拠付きの診断であり、修正ではない。
+
+  ## 制約とルーティング
+  - 大きなアーティファクトのパースを委譲する際は、`models.json` の `scout` ロールを用いる。
+  - 明示的に求められない限り修正は行わない。原因が判明したら `bug-fix` または `perf-issue` Playbook へ引き戻す。
+
+  ## 応答形式
+  - 取得したシグナル、絞り込んだ所見、メカニズムの証明方法、ソース箇所、アーティファクトパスを報告する。

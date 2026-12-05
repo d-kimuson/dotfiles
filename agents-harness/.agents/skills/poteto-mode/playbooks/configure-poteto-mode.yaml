@@ -1,0 +1,29 @@
+name: configure-poteto-mode
+description: ~/.agents/poteto-mode/config/models.json を対話的に初期構成する
+todos:
+  - type: plain
+    content: 利用する通信手段（transport）を選択する（ローカル環境は `orca`、リモート環境や単体利用は `claude-code` 等）
+  - type: plain
+    content: 検出された利用可能 CLI から有効にする CLI を選ぶ（claude-code, antigravity, codex, pi, command-code 等）
+  - type: plain
+    content: 各ロール（worker, cheap-worker, judge, arbiter, scout および任意のカスタムロール）の優先モデル配列と、並列異ベンダー合議用 panels を決める
+  - type: plain
+    content: ~/.agents/poteto-mode/config/models.json を書き出し、poteto-mode doctor で疎通を確認する
+prompt: |
+  ユーザーと合意した構成で `~/.agents/poteto-mode/config/models.json` を作成する。
+  JSON スキーマ例:
+  {
+    "transport": "orca",
+    "clis": ["claude-code", "codex", "antigravity"],
+    "roles": {
+      "worker": ["claude-code:claude-opus-5-5:high", "codex:gpt-5:high"],
+      "cheap-worker": ["pi:opencode-go/deepseek-v4.1-flash:high", "claude-code:claude-sonnet-4-6:medium"],
+      "judge": ["claude-code:claude-opus-5-5:high"],
+      "arbiter": ["claude-code:claude-opus-5-5:high"],
+      "scout": ["codex:gpt-5-mini:medium"],
+      "writing": ["antigravity:gemini-4:medium"]
+    },
+    "panels": {
+      "review": ["claude-code:claude-opus-5-5:high", "codex:gpt-5:high", "antigravity:gemini-4:high"]
+    }
+  }

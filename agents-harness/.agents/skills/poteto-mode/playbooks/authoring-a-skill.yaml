@@ -1,0 +1,27 @@
+name: authoring-a-skill
+description: "判断を変える最小限の記述でスキルを作成・修正し、構造検証を経て PR を作成する"
+references:
+  - principles/encode-lessons-in-structure
+todos:
+  - type: plain
+    content: |
+      利用可能なスキル作成手順または SKILL.md 規約に従ってスキルを作成または修正する。
+  - type: plain
+    content: |
+      スキルを検証する（フロントマターに name と description があること、参照ファイルが存在すること、他スキルへのリンクが解決すること）。
+  - type: plain
+    content: |
+      構造的なスキルであればテストケースを作成し、主観的なスキルであれば省略する。
+  - type: playbook
+    playbook: opening-a-pr
+prompt: |
+  スキルの声（語り口と簡潔さ）の責任を持つ。
+
+  - 執筆と推敲の原則:
+    - 迷ったら削る。判断を変える文章だけを残す。
+    - やるべきことを直接指示し、理由は省く。理由が無いとルールが分かりにくい場合のみ説明する。
+    - トーンをスコープに合わせる。
+    - `principles/encode-lessons-in-structure` に従い、型定義・README・設定ファイルなどの構造的ソースを指し示す。
+    - 他スキルへはパスで委譲し、内容を再記述しない。
+    - 繰り返し遭遇するにもかかわらず未文書化のワークフローがあれば、新しいスキルを提案する。
+  - 出力形式: スキルの要約、主要な設計判断、検証メモを報告する。

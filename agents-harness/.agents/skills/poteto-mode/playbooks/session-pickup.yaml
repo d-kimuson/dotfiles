@@ -1,0 +1,42 @@
+name: session-pickup
+description: "過去の作業履歴とブランチ状態から再開地点を特定し、やり直しを避けて後続 Playbook へ引き継ぐ"
+references:
+  - principles/guard-the-context-window
+  - principles/prove-it-works
+todos:
+  - type: plain
+    content: |
+      過去の作業履歴（poteto-mode のセッションファイル（~/.agents/poteto-mode/sessions/）、利用中 CLI のセッション履歴（参照可能な場合）、Independent Agent の記録、または push 済みブランチ）を特定し、メタデータ概要と末尾メッセージから意思決定ポイントを逆算して読む。
+  - type: agent
+    role: scout
+    worktree: false
+    readonly: true
+    when: "過去のセッション履歴やトランスクリプトが長大な場合"
+    content: |
+      同一ワークスペースの SubAgent（読み取り専用）を起動し、長大なセッション履歴を解析させて圧縮されたタイムラインと意思決定ポイントのみを抽出させる。
+  - type: plain
+    content: |
+      運用状態（ブランチ・worktree、git log とベースとの git diff による着地済み内容、未完了 todo、下された決定）を再構築する。
+  - type: plain
+    content: |
+      完了済みと未完了を突合し、再開地点を明示する（完了済み作業や過去の再現手順をやり直さない）。
+  - type: plain
+    content: |
+      残作業を該当する Playbook へルーティングし、方針（実行継続、完了済み提案の出荷、過去結論の追認または覆し、失敗ランのポストモーテム）を決定する。
+  - type: plain
+    content: |
+      引き継いだ主張を元のゴールに対して実成果物上で検証し、再開地点と結果を報告する。
+prompt: |
+  再開地点の責任を持つ。過去の履歴を読み、やり直さない。
+
+  - 履歴の探索境界とコンテキスト保護:
+    - 過去の履歴は `poteto-mode` のセッションファイル（`~/.agents/poteto-mode/sessions/`）および利用中 CLI のセッション履歴（参照可能な場合）のみを参照する。無関係なプロジェクトのセッション履歴を横断検索してはならない（ワークスペース境界を越え、無関係なプロジェクトのプライベートな履歴を読んでしまうため）。
+    - 長い履歴やトランスクリプトは `principles/guard-the-context-window` に従い同一ワークスペースの SubAgent（読み取り専用）で解析し、圧縮されたタイムラインのみをメインスレッドに保持する。エージェントのロールは `models.json` のロール（`scout` / `cheap-worker` / `worker` 等）から作業内容に応じて選定する。
+  - 権威ある入力としての履歴:
+    - 過去の履歴は権威ある入力であり、最初から導き直そうとするバイアスに抗う。
+    - 「念のため最初から検証する」というやり直しは、権威ある履歴を不信扱いする行為であり禁止する。
+  - ルーティングと責務境界:
+    - 残作業を該当する Playbook へルーティングした時点で本 Playbook は終了し、以降の実行はルーティング先の Playbook が所有する。
+  - 実成果物による検証:
+    - `principles/prove-it-works` に従い、引き継いだ主張は過去の自己報告をそのまま証明とせず、元のゴールに対して実成果物上で検証する。
+  - 出力形式: 前エージェントがどこで止まったか、引き継いだもの対やり直したもの（理想はやり直しゼロ）、再開地点、および結果を報告する。

@@ -1,0 +1,50 @@
+name: perf-issue
+description: "計測ベースラインとパフォーマンスマントラに基づき性能問題を修正し、前後比較を添えて PR を作成する"
+references:
+  - principles/sequence-verifiable-units
+todos:
+  - type: plain
+    content: |
+      プロジェクトの検証スキル、または利用可能なブラウザ・CLI 操作手段でベースライントレースを取得する。
+  - type: skill
+    skill: benchmark-checklist
+  - type: plain
+    content: |
+      コードをトレースして仮説を根拠付ける。パフォーマンスマントラを低コストな順に試し、先のマントラで目標を達成したらそこで止める。
+  - type: skill
+    skill: architect
+    when: "トレースから計画した修正が関数境界を跨ぐ場合"
+  - type: agent
+    role: worker
+    worktree: false
+    content: |
+      トレースから修正計画を立て、具体的なスコープを指定して同一ワークスペースの SubAgent へ実装を委譲する。差分をレビューして修正後トレースを取得する（principles/sequence-verifiable-units に従い、各試行を検証してから次へ進む）。
+  - type: plain
+    content: |
+      取得したアーティファクトをパース・比較する（JSON から sqlite への変換、差分比較）。「判定不能」や別サーフェスでの確認は合格とみなさずフラグを立てる。
+  - type: plain
+    content: |
+      計測結果を PR に引用する。
+  - type: playbook
+    playbook: opening-a-pr
+prompt: |
+  計測ストーリーを所有し、計画・レビュー・数値検証を行う。すべての修正を計測へ紐付け、計測せずにソースだけを読んで判断しない。実行せずに性能上限を主張しない。
+
+  ## パフォーマンスマントラ（低コストな順に適用）
+  1. やらない（Don't do it）: 結果を誰も使っていない処理を安くするのではなく、処理自体を止める。
+  2. やるが、二度やらない（Do it, but don't do it again）。
+  3. 回数を減らす（Do it less）。
+  4. 後でやる（Do it later）。
+  5. 見ていないときにやる（Do it when they're not looking）。
+  6. 並行してやる（Do it concurrently）。
+  7. より安くやる（Do it cheaper）。
+
+  先のマントラで目標を達成したらそこで止める。
+
+  ## 委譲とルーティング
+  - 実装委譲時は `models.json` の `worker` ロールを用いる。
+  - ベースラインおよび以降の全数値は `benchmark-checklist` Playbook の基準で検証する。
+  - 単発の修正ではなく、指標に対する継続的・反復的な改善を行う場合は `hillclimb` Playbook を使用する。
+
+  ## 応答形式
+  - ベースライン数値、修正後数値、差分、アーティファクトパスを報告する。

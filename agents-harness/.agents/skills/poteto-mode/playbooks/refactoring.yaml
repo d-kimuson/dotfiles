@@ -1,0 +1,61 @@
+name: refactoring
+description: "振る舞いの契約を固定したうえで構造を改善し、等価性と読み手負荷の低減を証明して PR を作成する"
+references:
+  - principles/model-the-domain
+  - principles/foundational-thinking
+  - principles/redesign-from-first-principles
+  - principles/subtract-before-you-add
+  - principles/laziness-protocol
+  - principles/migrate-callers-then-delete-legacy-apis
+  - principles/prove-it-works
+  - principles/minimize-reader-load
+  - principles/sequence-verifiable-units
+todos:
+  - type: plain
+    content: |
+      振る舞いの契約を最初に固定（ピン留め）する。影響を受けるサブシステムをトレースして契約を把握し、構造を動かす前に現在の振る舞いを捉える特性テスト、スナップショット、または等価性ハーネスを書く。カバレッジがない領域では構造に触れる前にピンを書く（型チェックや lint はピンにならない）。
+  - type: plain
+    content: |
+      principles/model-the-domain に従い、コードに欠けている構造を特定して命名する。形状がすでに明確で局所的な退屈なコードはそのまま残す。
+  - type: plain
+    content: |
+      ターゲット形状を明示する（今日新しく作るならモジュール配置・型・コールグラフがどうあるべきかを principles/foundational-thinking と principles/redesign-from-first-principles に基づき述べる）。
+  - type: skill
+    skill: architect
+    when: "ターゲット形状が関数境界を跨ぐ場合"
+  - type: plain
+    content: |
+      追加する前に引き算する（principles/subtract-before-you-add）。新しい形状を導入する前に、デッドコードの削除、呼び出し元が 1 箇所だけのラッパーの統合、冗長なバリデータの削除、孤立参照の除去を行う。
+  - type: agent
+    role: worker
+    worktree: false
+    content: |
+      ピンをグリーンに保ったまま、振る舞いを保存する小さなステップで移動する。機械的なリネームや編集は具体的なスコープ（ファイルパス、移動する名前、維持すべき振る舞い）を指定し、同一ワークスペースの SubAgent へ委譲する。API の再構成では同一ウェーブ内で全呼び出し元を移行し、旧 API を削除する（principles/migrate-callers-then-delete-legacy-apis）。
+  - type: plain
+    content: |
+      「コンパイルが通る」ではなく、実際の成果物上で振る舞いが変わっていないことを証明する（principles/prove-it-works）。大規模な再構成では、新旧出力の差分スクリプト、記録済みベースラインの再実行、またはプロジェクトの検証スキル・利用可能なブラウザ／CLI 操作手段によるスモーク実行で等価性チェックを行う。
+  - type: plain
+    content: |
+      変更を残す価値があるか確認する。成功指標は読み手の負荷低減である（principles/minimize-reader-load）。差分がどこでも読み手負荷を下げていなければリバートする。
+  - type: plain
+    content: |
+      principles/sequence-verifiable-units に従い、小さく順序付けられたコミットへリベースする（引き算コミット → 再構成 → 後続クリーンアップの順とし、各振る舞い保存スライスがグリーンであることを確認してから次へ進む）。
+  - type: playbook
+    playbook: opening-a-pr
+prompt: |
+  契約を所有する。変えるのは構造であり、振る舞いは変えない。振る舞いを追加する `feature` や振る舞いを修正する `bug-fix` とは明確に区別する。
+
+  ## スコープ境界とルーティング
+  - クリーンアップの過程で不足機能や本物のバグが見つかった場合は切り出し、固定した契約に対する構造変更を先に出荷する。
+  - 再設計自体は許容されるが、それを明示したうえで `feature` Playbook へルーティングする。
+  - 大規模または横断的な構造変更は `figure-it-out` Playbook の領域であり、本 Playbook は局所〜中規模の変更を対象とする。
+
+  ## 構造変更と委譲の制約
+  - 再構成は間接層を増やすのではなく、分岐や不正な状態を削除するものでなければならない。
+  - ターゲット形状に到達する最小の変更を出荷する（principles/laziness-protocol）。「役立つかもしれない」という推測的なクリーンアップはリバートする。
+  - 互換シムや旧新パスの併存は作らない。
+  - すべてのリネームは実際のファイルに対してスポットチェックを行う。リネームは文字列、文章、逆参照内の使用箇所を静かに見落としやすい。
+  - 機械的な編集を委譲する際は、`models.json` の `worker` ロール（単純な機械的リネームには `cheap-worker` ロール）を用いる。
+
+  ## 応答形式
+  - 変更した構造、保持したピン、等価性の証明、読み手負荷の変化、出荷したものとリバートしたものを報告する。新しい振る舞いは含めない。

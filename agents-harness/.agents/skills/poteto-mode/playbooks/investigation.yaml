@@ -1,0 +1,30 @@
+name: investigation
+description: "コードベースを読み取り専用で調査し、根拠付きの解説またはトレードオフ付きの推奨案を作成する"
+references:
+  - internal-skills/unslop
+todos:
+  - type: plain
+    content: |
+      質問対象のコードをトレースする。
+  - type: skill
+    skill: why
+    when: "設計動機や経緯に関する質問である場合"
+  - type: plain
+    content: |
+      スループットチェックポイントを 1 行で記載する（`throughput checkpoint: n/a, read-only investigation`）。
+  - type: plain
+    content: |
+      調査結果（Overview / Key Concepts / How It Works / Where Things Live / Gotchas）を作成する。選択肢間の意思決定リクエストの場合は、トレードオフ表を添えた推奨案を作成する。
+  - type: plain
+    content: |
+      応答に internal-skills/unslop を適用して推敲する。
+prompt: |
+  回答を所有し、計画・ルーティング・執筆を行う。
+
+  ## 読み取り専用の制約
+  - 調査リクエストは読み取り専用である。根拠付きの解説または推奨案を成果物とし、コード変更は行わない。
+  - PR 作成、babysit、`architect` の実行は行わない（コード変更に先行する調査である場合を除く）。コード変更へ進む場合はユーザーに返し、`bug-fix` または `feature` Playbook へ再ルーティングする。
+
+  ## 応答形式
+  - 調査結果を提示する。
+  - 「本当に確かか？」といった確認の問いに対しては、理由付きで実質的な判断を述べる。前提が誤っている場合は率直に異議を唱える。
