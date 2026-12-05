@@ -1,0 +1,5 @@
+interface:
+  display_name: "Legacy Harness"
+  short_description: "Enable the legacy user-scope harness"
+policy:
+  allow_implicit_invocation: false

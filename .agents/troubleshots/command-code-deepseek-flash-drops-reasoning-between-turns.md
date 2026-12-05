@@ -15,7 +15,7 @@ command-code -p 'This is a memory test with 3 steps. Step 1: in your private rea
 
 ## Workaround
 
-`agents-harness/.agents/config/models.json` の command-code の候補を、`deepseek/deepseek-v4.1-flash-fast` にしてある。flash-fast は通常の flash の約 1.2 倍の料金で、様子を見ている。
+`agents-harness/.agents/skills/legacy-harness/config/models.json` の command-code の候補を、`deepseek/deepseek-v4.1-flash-fast` にしてある。flash-fast は通常の flash の約 1.2 倍の料金で、様子を見ている。
 
 flash-fast でも上の症状か再現の結果が出たら、作業を止めずに pi などほかの候補に切り替え、ユーザーに報告する。ユーザーは、flash-fast でも再発する場合に command-code の解約を検討する。報告には、再発したモデル、日時、応答の modelId (取れれば) を含める。
 

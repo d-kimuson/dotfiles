@@ -2,10 +2,9 @@
 
 ## Memory
 
-- 正本: `agents-harness/.agents/AGENTS.md` (`~/.agents/AGENTS.md`)
-- symlink: `~/.claude/CLAUDE.md`、`~/.commandcode/AGENTS.md`
-- Codex の `~/.codex/AGENTS.md` は pueue など Codex 固有の指示がある場合だけ別ファイルにする。
-- 各 CLI の user memory を個別にコピーしない。
+- どの CLI にもグローバルの user memory (`~/.claude/CLAUDE.md`、`~/.codex/AGENTS.md` など) を配らない。
+- 旧ハーネスの指示は `agents-harness/.agents/skills/legacy-harness/SKILL.md` にあり、`/legacy-harness` で呼んだときだけ有効になる。
+- 例外は Pi の `~/.pi/agent/AGENTS.md` で、pueue とタイムアウトの Pi 固有の指示だけを持つ。
 
 ## Skills
 
@@ -19,10 +18,8 @@
 
 ## Prompts
 
-- 正本: `agents-harness/.agents/prompts/` (`~/.agents/prompts/`)
-- symlink: `~/.claude/commands`、`~/.codex/prompts`、`~/.pi/prompts`、`~/.commandcode/commands`
-- 資料は `agents-harness/.agents/deps/<name>/` に置き、prompt から絶対パスで参照する。
-- prompt は 1 ファイル。手順書・テンプレートは `deps/` に分ける。
+- 正本: `agents-harness/.agents/skills/legacy-harness/prompts/` (`~/.agents/skills/legacy-harness/prompts/`)
+- CLI の commands (`~/.claude/commands` など) には配らない。`/legacy-harness <name> [引数...]` で呼ぶ。
 
 ## Project scope (Command Code)
 

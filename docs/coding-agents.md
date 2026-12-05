@@ -9,23 +9,22 @@ Claude Code、Codex、Pi、Command Code、Antigravity CLI の設定は、chezmoi
 | --- | --- | --- |
 | `chezmoi/dot_claude/` | `~/.claude/` | chezmoi |
 | `chezmoi/dot_codex/` | `~/.codex/` | chezmoi |
-| `chezmoi/dot_commandcode/` | `~/.commandcode/` | chezmoi |
 | `agents-harness/.agents/` | `~/.agents/` | chezmoi (`chezmoi/symlink_dot_agents.tmpl` による symlink)。Claude Code on the web では `agent-core export` によるコピー |
 | `config/agent/claude-settings.json` | `~/.claude/settings.json` | `internal-cli merge-config` |
 | `config/agent/codex-config.toml` | `~/.codex/config.toml` | `internal-cli merge-config` |
 | `config/agent/commandcode-config.json` | `~/.commandcode/config.json` | `internal-cli merge-config` |
 
-`chezmoi/dot_codex/symlink_prompts` は Claude Code の commands を Codex から共有する。`chezmoi/dot_claude/symlink_skills` と `chezmoi/dot_codex/symlink_skills` は、全 Agent 共通の `~/.agents/skills` を共有する。
-Command Code は `~/.agents/skills` を自動で発見するため、skills の symlink を持たない。`chezmoi/dot_commandcode/symlink_commands` は commands を `~/.agents/prompts` から共有する。
+`chezmoi/dot_claude/symlink_skills` と `chezmoi/dot_codex/symlink_skills` は、全 Agent 共通の `~/.agents/skills` を共有する。
+Command Code は `~/.agents/skills` を自動で発見するため、skills の symlink を持たない。
 OpenCode の `~/.config/opencode/skills` も `chezmoi/private_dot_config/opencode/symlink_skills` で `~/.agents/skills` を指す。
-グローバルの memory は `agents-harness/.agents/AGENTS.md` を正本とし、`~/.claude/CLAUDE.md` と `~/.commandcode/AGENTS.md` はそこへの symlink である。
+どの Agent にもグローバルの memory (`~/.claude/CLAUDE.md` など) と commands を配らない。何も指定しなければ素の状態で動き、旧ハーネスの指示は `legacy-harness` skill (`/legacy-harness [prompt 名] [引数...]`) を呼んだときだけ有効になる。
 `~/.claude/settings.local.json` は Claude Code が直接読むローカル上書きであり、`merge-config` の入力ではない。
 
 ### グローバルの skills と prompts
 
-グローバルの skills・prompts・prompts が使う資料 (`deps/<name>/`) は、`agents-harness/.agents/` の `skills/<name>/`・`prompts/<name>.md`・`deps/<name>/` に置く。`~/.agents` への反映は `docs/overview.md` に従う。構成と書き方は `agents-harness/README.md` と `agents-harness/.agents/guidelines/harness.md` に従う。
+グローバルの skills は `agents-harness/.agents/skills/<name>/` に置く。`~/.agents` への反映は `docs/overview.md` に従う。
 
-prompt の本体では、資料のディレクトリを配布先の絶対パス (`~/.agents/deps/<name>/`) で示す。本体は `~/.claude/commands`・`~/.codex/prompts`・`~/.pi/prompts`・`~/.commandcode/commands` の symlink を通して読まれる。
+旧ハーネスの指示 (旧 `AGENTS.md`)、Playbook、principle、prompt、agent-core CLI は `agents-harness/.agents/skills/legacy-harness/` にまとめる。指示は `SKILL.md` の本文にあり、prompt は `prompts/<name>.md` に置いて `/legacy-harness <name> [引数...]` で呼ぶ。構成と書き方は `agents-harness/README.md` と `agents-harness/.agents/skills/legacy-harness/guidelines/harness.md` に従う。
 
 ### Claude Code on the web へのコピー配布
 
@@ -35,7 +34,7 @@ Claude Code on the web では、環境ごとに配る集合を正本から変え
 agent-core --root <dotfiles>/agents-harness export --to ~ --profile claude-code-web
 ```
 
-配る集合と `state/providers.json` に書く provider は profile (`agents-harness/.agents/scripts/agent-core/export.ts` の `EXPORT_PROFILES`) で決める。`claude-code-web` は他の Agent CLI でしか動かないファイルと `.skill-lock.json` を外し、`providers` を `claude-code` に絞る。正本の中身は書き換えないので、環境ごとの文面を二重管理しない。
+配る集合と `state/providers.json` に書く provider は profile (`agents-harness/.agents/skills/legacy-harness/scripts/agent-core/export.ts` の `EXPORT_PROFILES`) で決める。`claude-code-web` は他の Agent CLI でしか動かないファイルと `.skill-lock.json` を外し、`providers` を `claude-code` に絞る。正本の中身は書き換えないので、環境ごとの文面を二重管理しない。
 
 セットアップと更新の手順は `d-kimuson/claude-code-generic-env` の README を正本とする。
 
@@ -126,7 +125,6 @@ target ごとの対応表と更新方法は [キーバインドの配布](keybin
 
 ## Command Code
 
-`chezmoi/dot_commandcode/` (→ `~/.commandcode/`) が AGENTS.md と commands の symlink を持つ。
 Command Code は `~/.agents/skills` を直接発見するため、`~/.commandcode/skills` は作らない。
 MCP は `mcp deliver` の `command-code` target が `~/.commandcode/mcp.json` をテンプレートから全置換する ([MCP 設定の配布](mcp.md))。
 `config/agent/commandcode-config.json` の管理キーを `merge-config` が適用し、`installed` や `firstMessageSent` などの実行時キーは残す。
@@ -139,10 +137,8 @@ MCP は `mcp deliver` の `command-code` target が `~/.commandcode/mcp.json` �
 
 ## Antigravity CLI
 
-`chezmoi/dot_gemini/` (→ `~/.gemini/`) が global rules、skills の探索先、statusline スクリプトを持つ。
-`~/.gemini/AGENTS.md` は `agents-harness/.agents/AGENTS.md` への symlink である。
+`chezmoi/dot_gemini/` (→ `~/.gemini/`) が skills の探索先と statusline スクリプトを持つ。
 `~/.gemini/config/skills.json` は `~/.agents/skills` を探索先に足す。agy は manifest の `~` を展開しないため、テンプレートで絶対パスにする。
-agy には commands に相当する仕組みが無いため、`~/.agents/prompts` は共有しない。
 MCP は `mcp deliver` の `antigravity` target が `~/.gemini/config/mcp_config.json` を全置換し、キーバインドは `keybindings deliver` が `~/.gemini/antigravity-cli/keybindings.json` へ配る。
 `config/agent/antigravity-settings.json` の管理キーは `merge-config` が `~/.gemini/antigravity-cli/settings.json` へマージする。agy の `settings.json` には独立した effort キーがないため、デフォルトの effort は `model` に effort 付きラベルを指定して設定する。statusline スクリプト本体は `chezmoi/dot_gemini/antigravity-cli/executable_statusline.sh` (→ `~/.gemini/antigravity-cli/statusline.sh`) に置く。
 
@@ -159,7 +155,7 @@ Pi の共有設定とモデルプロファイルは `config/agent/pi-agent/` に
 
 `internal-cli pi-agent deliver` は旧 `~/.pi/agent/agents/frontend_worker.md` を削除する。
 
-`~/.pi/agent/AGENTS.md` は `AGENTS.md.tmpl` が `agents-harness/.agents/AGENTS.md` を取り込み、Pi 固有の指示 (pueue、タイムアウト) を足して生成する。共通の指示は harness 側で直す。
+`~/.pi/agent/AGENTS.md` は `AGENTS.md.tmpl` から生成し、Pi 固有の指示 (pueue、タイムアウト) だけを持つ。
 
 キーバインドは `config/agent/keybindings.json` から `keybindings deliver` が生成する ([キーバインドの配布](keybindings.md))。
 

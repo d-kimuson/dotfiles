@@ -13,7 +13,7 @@
 
 | 層 | 役割 | 例 |
 | --- | --- | --- |
-| chezmoi | 静的なファイル、テンプレート、symlink | `~/.agents`、`~/.claude/CLAUDE.md` |
+| chezmoi | 静的なファイル、テンプレート、symlink | `~/.agents`、`~/.claude/skills` |
 | `merge-config` | アプリも書き換える設定。管理キーだけ合わせる | `~/.claude/settings.json`、`~/.codex/config.toml`、`~/.commandcode/config.json` |
 | `internal-cli <domain> deliver` | 形式変換が必要な生成物 | MCP、keybindings、Pi 設定 |
 | ローカル上書き | マシン固有の値 | `*.local.json`、`shell/localrc.sh`、環境変数 |

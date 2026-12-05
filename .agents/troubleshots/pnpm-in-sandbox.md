@@ -18,7 +18,7 @@ Claude Code のサンドボックス内で、リポジトリ内のどの pnpm �
 ## Workaround
 
 - サンドボックスの外で実行する。
-- サンドボックスの中で実行するなら、対象パッケージのディレクトリで `./node_modules/.bin/tsc -p . --noEmit` と `./node_modules/.bin/vitest run` を直接実行する。`agents-harness/` では `node --test .agents/scripts`、`./node_modules/.bin/tsc -p . --noEmit`、`node .agents/scripts/agent-core.ts --root . <command>` を直接実行する。`dashboard.test.ts` も通すには、設定で `sandbox.network.allowLocalBinding: true` にする。
+- サンドボックスの中で実行するなら、対象パッケージのディレクトリで `./node_modules/.bin/tsc -p . --noEmit` と `./node_modules/.bin/vitest run` を直接実行する。`agents-harness/` では `node --test .agents/skills/legacy-harness/scripts`、`./node_modules/.bin/tsc -p . --noEmit`、`node .agents/skills/legacy-harness/scripts/agent-core.ts --root . <command>` を直接実行する。`dashboard.test.ts` も通すには、設定で `sandbox.network.allowLocalBinding: true` にする。
 - `node_modules/` が空になった場合は、サンドボックスの外で (対象パッケージのディレクトリで) `pnpm install --frozen-lockfile` を実行して復元する。リポジトリルートに残った `.pnpm-store/` は削除する。
 
 ## Why Not Fixed

@@ -22,8 +22,8 @@ user-invocable: true
 - `.chezmoiroot` が source state のルートとして `chezmoi/` を指定する。
 - `chezmoi/` 配下の `dot_`、`private_dot_`、`executable_`、`symlink_` などは chezmoi の source state attributes である。
   属性を変えるときは命名規則を手で推測せず、`chezmoi chattr` と公式リファレンスを確認する。
-- `chezmoi/dot_claude/` は `~/.claude/`、`chezmoi/dot_codex/` は `~/.codex/`、`chezmoi/dot_commandcode/` は `~/.commandcode/`、`chezmoi/private_dot_pi/` は `~/.pi/` に対応する。
-  `~/.agents/` は `chezmoi/symlink_dot_agents.tmpl` による `agents-harness/.agents/` への symlink で、グローバルの memory、skills、prompts の正本である。
+- `chezmoi/dot_claude/` は `~/.claude/`、`chezmoi/dot_codex/` は `~/.codex/`、`chezmoi/private_dot_pi/` は `~/.pi/` に対応する。
+  `~/.agents/` は `chezmoi/symlink_dot_agents.tmpl` による `agents-harness/.agents/` への symlink で、グローバルの skills (旧ハーネスは `skills/legacy-harness/`) の正本である。
 - `shell/` は working tree に置く共有シェルスクリプトである。
   `.zshrc` は `shell/sharedrc.sh` を読み込み、`sharedrc.sh` は `shell/alias.sh` と `shell/localrc.sh` を読み込む。
   `shell/localrc.sh` は Git 管理しないマシン固有の上書き用である。
