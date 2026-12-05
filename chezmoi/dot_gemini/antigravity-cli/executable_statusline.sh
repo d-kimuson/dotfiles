@@ -222,6 +222,17 @@ if [ -n "$input" ]; then
         null
       end;
 
+    # An unused bucket reports reset_in_seconds 0 and the Unix epoch as its reset time.
+    def reset_in:
+      if (.reset_in_seconds | type == "number") and .reset_in_seconds > 0 then (.reset_in_seconds | floor | tostring) else "-" end;
+
+    def reset_time:
+      (.reset_time | non_empty) as $time |
+      if $time == null then "-"
+      elif (try ($time | sub("\\.[0-9]+"; "") | fromdateiso8601) catch 1) <= 0 then "-"
+      else $time
+      end;
+
     def classify_bucket:
       ascii_downcase as $low |
       (if ($low | startswith("gemini-")) then
@@ -277,8 +288,8 @@ if [ -n "$input" ]; then
             val: (((1 - .value.remaining_fraction) * 100) | round | if . < 0 then 0 elif . > 100 then 100 else . end | tostring),
             window: $meta.window,
             long: $meta.long,
-            reset_in: (if (.value.reset_in_seconds | type == "number") then (.value.reset_in_seconds | floor | tostring) else "-" end),
-            reset_time: ((.value.reset_time | non_empty) // "-")
+            reset_in: (.value | reset_in),
+            reset_time: (.value | reset_time)
           }
         elif (.value.remaining_amount | type == "number") then
           {
@@ -291,8 +302,8 @@ if [ -n "$input" ]; then
             val: (.value.remaining_amount | tostring),
             window: $meta.window,
             long: $meta.long,
-            reset_in: (if (.value.reset_in_seconds | type == "number") then (.value.reset_in_seconds | floor | tostring) else "-" end),
-            reset_time: ((.value.reset_time | non_empty) // "-")
+            reset_in: (.value | reset_in),
+            reset_time: (.value | reset_time)
           }
         else
           empty

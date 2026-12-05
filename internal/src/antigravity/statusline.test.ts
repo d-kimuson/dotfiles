@@ -269,4 +269,15 @@ describe("antigravity statusline.sh", () => {
     ) as { windows: unknown[] }
     expect(saved.windows).toEqual([{ kind: "3p-5h", usedPercent: 0, resetAt: null }])
   })
+  it("omits the reset time and elapsed percent of an unused bucket that reports the Unix epoch", () => {
+    const { status, stdout } = runStatusline({
+      quota: {
+        "3p-5h": { remaining_fraction: 1, reset_time: "1970-01-01T00:00:00Z", reset_in_seconds: 0 },
+        "3p-weekly": { remaining_fraction: 1, reset_time: "1970-01-01T00:00:00.000Z" },
+      },
+    })
+
+    expect(status).toBe(0)
+    expect(stdout).toContain(`💰 3p: 5h ${GREEN}0%${RESET} | 7d ${GREEN}0%${RESET}\n`)
+  })
 })
