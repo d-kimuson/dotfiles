@@ -10,8 +10,5 @@
    - `readonly: true` 指定時は読み取り専用ツール・探索系エージェント（Explore / 読み取り限定指示）で起動する。
 3. **worktree 分離の IndependentAgent（`worktree: true`）**:
    - Claude Code 組み込みの Agent ツールを `isolation: "worktree"` で起動し、独立した worktree 上で作業させる。
-4. 起動プロンプトには以下を含める。
-   - 必要に応じた `ah poteto-mode start-session --no-playbook --parent <親セッションID> <子識別子>` の実行指示
-   - Playbook 指定がある場合: `ah poteto-mode use-playbook --session <子セッションID> <Playbook名>` の実行指示
-   - 完了報告の返却形式（変更ファイル・検証コマンド・結果要約）
-5. 親セッションは Agent ツールからの完了通知を受け取り、必要に応じて `ah poteto-mode board read --session <親セッションID>` も確認する。
+4. 起動プロンプトに完了報告の返却形式（変更ファイル・検証コマンド・結果要約）を含める。
+5. 親セッションは Agent ツールの完了通知で結果を受け取る。
