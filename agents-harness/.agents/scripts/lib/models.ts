@@ -270,24 +270,24 @@ export function formatModelsSummary(config: ResolvedModelsConfig): string {
     'roles.core:',
   ]
   for (const [role, entry] of Object.entries(config.roles.core)) {
-    const desc = entry.description ? ` — ${entry.description}` : ''
+    if (entry.candidates.length === 0) continue
+    const desc = entry.description ? `: ${entry.description}` : ''
     lines.push(`  - ${role}${desc}`)
-    lines.push(`    ${entry.candidates.length > 0 ? entry.candidates.join(' -> ') : '(none)'}`)
   }
-  if (Object.keys(config.roles.featured).length > 0) {
+  const featured = Object.entries(config.roles.featured).filter(([, e]) => e.candidates.length > 0)
+  if (featured.length > 0) {
     lines.push('roles.featured:')
-    for (const [role, entry] of Object.entries(config.roles.featured)) {
-      const desc = entry.description ? ` — ${entry.description}` : ''
+    for (const [role, entry] of featured) {
+      const desc = entry.description ? `: ${entry.description}` : ''
       lines.push(`  - ${role}${desc}`)
-      lines.push(`    ${entry.candidates.length > 0 ? entry.candidates.join(' -> ') : '(none)'}`)
     }
   }
-  if (Object.keys(config.panels).length > 0) {
+  const panels = Object.entries(config.panels).filter(([, e]) => e.candidates.length > 0)
+  if (panels.length > 0) {
     lines.push('panels (parallel):')
-    for (const [panel, entry] of Object.entries(config.panels)) {
-      const desc = entry.description ? ` — ${entry.description}` : ''
+    for (const [panel, entry] of panels) {
+      const desc = entry.description ? `: ${entry.description}` : ''
       lines.push(`  - ${panel}${desc}`)
-      lines.push(`    [${entry.candidates.join(', ')}]`)
     }
   }
   return lines.join('\n')
