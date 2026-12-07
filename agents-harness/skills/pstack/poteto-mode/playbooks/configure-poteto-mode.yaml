@@ -1,0 +1,17 @@
+name: configure-poteto-mode
+description: ~/.agents/config/providers.local.json（環境固有の transport と利用可能 providers）を初期構成する
+todos:
+  - type: plain
+    content: 利用する通信手段（transport）を選択する（ローカル環境は `orca`、Claude Code on the web 等の単体環境は `claude-code`）
+  - type: plain
+    content: この環境で利用可能な providers を選ぶ（claude-code, opencode-go, openai-codex, command-code, antigravity 等）
+  - type: plain
+    content: ~/.agents/config/providers.local.json を書き出し、ah doctor と ah models で疎通・フィルタ結果を確認する
+prompt: |
+  ロール別の全候補リストは Git 管理の `~/.agents/config/models.json` を正本とし、環境固有の transport と利用可能 providers だけを `~/.agents/config/providers.local.json` に保存する（`AH_TRANSPORT` / `AH_PROVIDERS` 環境変数で一時上書きも可能）。
+
+  JSON スキーマ例:
+  {
+    "transport": "orca",
+    "providers": ["claude-code", "opencode-go", "openai-codex", "command-code", "antigravity"]
+  }

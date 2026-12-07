@@ -1,0 +1,271 @@
+import { run as runLegacyHarness } from '../../../skills/legacy/legacy-harness/scripts/agent-core/cli.ts'
+import { deliverCommands } from './commands.ts'
+import { runDoctor } from './doctor.ts'
+import {
+  formatModelsSummary,
+  loadModelsConfig,
+  loadTransportDoc,
+  lookupRole,
+  resolveEnvironment,
+} from './models.ts'
+import { getModelsConfigPath } from './paths.ts'
+import { runPotetoMode } from './poteto-mode/cli.ts'
+import {
+  listAutoloadSkills,
+  listSkillGroups,
+  readSkillContent,
+  resolveSkill,
+  searchSkills,
+} from './skills.ts'
+
+function printHelp(): void {
+  console.log(`ah (agents-harness CLI)
+
+Usage:
+  ah load-context
+  ah skills search [--group <group>] [query]
+  ah skills read <name|group/name>
+  ah commands deliver [--dry-run]
+  ah models [role] | --panel <name>
+  ah transport [--name]
+  ah doctor
+
+Extensions:
+  ah poteto-mode <subcommand> ...
+  ah legacy-harness <subcommand> ...`)
+}
+
+function cmdLoadContext(): number {
+  const lines: string[] = ['# Context', '']
+
+  const autoloadSkills = listAutoloadSkills()
+  lines.push('## Skills (autoload)')
+  if (autoloadSkills.length === 0) {
+    lines.push('(none)')
+  } else {
+    for (const sk of autoloadSkills) {
+      lines.push(`- **${sk.id}**: ${sk.description}`)
+    }
+  }
+  lines.push('')
+
+  const groups = listSkillGroups()
+  lines.push('## Skill Groups (`ah skills search --group <group> [query]`)')
+  if (groups.length === 0) {
+    lines.push('(none)')
+  } else {
+    for (const g of groups) {
+      lines.push(`- **${g.group}** (${g.count})`)
+    }
+  }
+  lines.push('')
+
+  const env = resolveEnvironment()
+  lines.push('## Transport')
+  lines.push(`- current: \`${env.transport}\` (\`ah transport\` で SubAgent / IndependentAgent の起動・連携手順を確認)`)
+  lines.push('')
+
+  const cfg = loadModelsConfig()
+  if (cfg) {
+    lines.push('## Model Roles (`ah models <role>`)')
+    const availableCore = Object.entries(cfg.roles.core).filter(([, e]) => e.candidates.length > 0)
+    const availableFeatured = Object.entries(cfg.roles.featured).filter(
+      ([, e]) => e.candidates.length > 0,
+    )
+    if (availableCore.length > 0) {
+      lines.push('### core')
+      for (const [role, entry] of availableCore) {
+        lines.push(`- **${role}**: ${entry.description}`)
+      }
+    }
+    if (availableFeatured.length > 0) {
+      lines.push('### featured')
+      for (const [role, entry] of availableFeatured) {
+        lines.push(`- **${role}**: ${entry.description}`)
+      }
+    }
+    lines.push('')
+
+    const availablePanels = Object.entries(cfg.panels).filter(([, e]) => e.candidates.length > 0)
+    if (availablePanels.length > 0) {
+      lines.push('## Model Panels (`ah models --panel <name>`)')
+      for (const [panel, entry] of availablePanels) {
+        lines.push(`- **${panel}**: ${entry.description}`)
+      }
+      lines.push('')
+    }
+  }
+
+  console.log(lines.join('\n').trimEnd())
+  return 0
+}
+
+function cmdSkills(args: string[]): number {
+  const sub = args[0]
+  const rest = args.slice(1)
+
+  if (sub === 'search') {
+    let group: string | undefined
+    const queryParts: string[] = []
+    for (let i = 0; i < rest.length; i++) {
+      const cur = rest[i]
+      const next = rest[i + 1]
+      if (cur === '--group' && next !== undefined) {
+        group = next
+        i++
+      } else if (cur !== undefined) {
+        queryParts.push(cur)
+      }
+    }
+    const query = queryParts.join(' ').trim()
+    if (!query && !group) {
+      console.error('Usage: ah skills search [--group <group>] [query]')
+      return 1
+    }
+    const matches = searchSkills(query, { group })
+    if (matches.length === 0) {
+      const scope = group ? ` in group "${group}"` : ''
+      const qLabel = query ? ` matching "${query}"` : ''
+      console.log(`(no skills${qLabel}${scope})`)
+      return 0
+    }
+    for (const sk of matches) {
+      console.log(`- **${sk.id}**: ${sk.description}`)
+    }
+    return 0
+  }
+
+  if (sub === 'read' || sub === 'show') {
+    const target = rest[0]
+    if (!target) {
+      console.error('Usage: ah skills read <name|group/name>')
+      return 1
+    }
+    const skill = resolveSkill(target)
+    if (!skill) {
+      console.error(`Skill not found: "${target}"`)
+      return 1
+    }
+    console.log(`<!-- skill: ${skill.id} (${skill.filePath}) -->`)
+    console.log(readSkillContent(skill).trim())
+    return 0
+  }
+
+  console.error('Usage: ah skills <search|read> ...')
+  return 1
+}
+
+function cmdCommands(args: string[]): number {
+  const sub = args[0]
+  const rest = args.slice(1)
+  if (sub === 'deliver') {
+    const dryRun = rest.includes('--dry-run')
+    const results = deliverCommands({ dryRun })
+    const prefix = dryRun ? '[dry-run] ' : ''
+    for (const r of results) {
+      console.log(
+        `${prefix}${r.target} (${r.dir}): written=${r.written.length}, unchanged=${r.unchanged.length}, removed=${r.removed.length}`,
+      )
+      for (const f of r.written) console.log(`  + ${f}`)
+      for (const f of r.removed) console.log(`  - ${f}`)
+    }
+    return 0
+  }
+  console.error('Usage: ah commands deliver [--dry-run]')
+  return 1
+}
+
+function cmdModels(args: string[]): number {
+  const cfg = loadModelsConfig()
+  if (!cfg) {
+    console.error(`models.json not found at ${getModelsConfigPath()}`)
+    return 1
+  }
+  if (args[0] === '--panel') {
+    const panelName = args[1]
+    if (!panelName) {
+      console.error('Usage: ah models --panel <panel-name>')
+      return 1
+    }
+    const panel = cfg.panels[panelName]
+    if (!panel) {
+      console.error(`Panel "${panelName}" not found in models.json`)
+      return 1
+    }
+    console.log(panel.candidates.join('\n'))
+    return 0
+  }
+  const role = args[0]
+  if (role) {
+    const entry = lookupRole(cfg, role)
+    if (!entry) {
+      console.error(`Role "${role}" not found in models.json`)
+      return 1
+    }
+    console.log(entry.candidates.join('\n'))
+    return 0
+  }
+  console.log(formatModelsSummary(cfg))
+  return 0
+}
+
+function cmdTransport(args: string[]): number {
+  const env = resolveEnvironment()
+  if (args.includes('--name')) {
+    console.log(env.transport)
+    return 0
+  }
+  const doc = loadTransportDoc(env.transport)
+  if (!doc) {
+    console.error(`Transport reference not found for "${env.transport}"`)
+    return 1
+  }
+  console.log(`<!-- transport: ${env.transport} (${doc.filePath}) -->`)
+  console.log(doc.content)
+  return 0
+}
+
+function cmdDoctor(): number {
+  const checks = runDoctor()
+  for (const c of checks) {
+    const tag = c.status.toUpperCase().padEnd(4, ' ')
+    console.log(`[${tag}] ${c.name}: ${c.detail}`)
+  }
+  return checks.some((c) => c.status === 'fail') ? 1 : 0
+}
+
+export async function run(argv: string[]): Promise<number> {
+  const [cmd, ...rest] = argv
+  if (!cmd || cmd === '-h' || cmd === '--help') {
+    printHelp()
+    return 0
+  }
+
+  try {
+    switch (cmd) {
+      case 'load-context':
+        return cmdLoadContext()
+      case 'skills':
+        return cmdSkills(rest)
+      case 'commands':
+        return cmdCommands(rest)
+      case 'models':
+        return cmdModels(rest)
+      case 'transport':
+        return cmdTransport(rest)
+      case 'doctor':
+        return cmdDoctor()
+      case 'poteto-mode':
+        return runPotetoMode(rest)
+      case 'legacy-harness':
+        return await runLegacyHarness(rest)
+      default:
+        console.error(`Unknown command: ${cmd}`)
+        printHelp()
+        return 1
+    }
+  } catch (err) {
+    console.error(`Error: ${err instanceof Error ? err.message : String(err)}`)
+    return 1
+  }
+}

@@ -14,6 +14,10 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": [".agents/skills/legacy-harness/scripts/**/*.ts", ".agents/skills/legacy-harness/playbooks/*/scripts/**/*.ts"],
-  "exclude": [".agents/skills/legacy-harness/playbooks/explainer-video/scripts"]
+  "include": [
+    ".agents/scripts/**/*.ts",
+    "skills/legacy/legacy-harness/scripts/**/*.ts",
+    "skills/legacy/legacy-harness/playbooks/*/scripts/**/*.ts"
+  ],
+  "exclude": ["skills/legacy/legacy-harness/playbooks/explainer-video/scripts"]
 }

@@ -1,0 +1,76 @@
+{
+  "roles": {
+    "core": {
+      "advisor": {
+        "description": "抽象度高めの方針案・原則・調べるべき観点のリストアップ、および cheap-worker や難所での知識補完（モデル容量だより、medium で十分）",
+        "candidates": [
+          "claude-code:claude-fable-5-2:medium",
+          "pi:openai-codex/gpt-6-astra:medium",
+          "claude-code:claude-opus-5-5:medium"
+        ]
+      },
+      "architect": {
+        "description": "方針案の評価・フィルタリングと妥当性の高い設計への落とし込み（基本は high、特に重要な設計判断では xhigh へ引き上げてよい）",
+        "candidates": [
+          "claude-code:claude-opus-5-5:high",
+          "pi:openai-codex/gpt-6.1-terra:high"
+        ]
+      },
+      "reviewer": {
+        "description": "成果物・PR・証跡・コードの厳密なレビューと検証（xhigh の恩恵が大きい領域）",
+        "candidates": [
+          "claude-code:claude-opus-5-5:xhigh",
+          "pi:openai-codex/gpt-6.1-terra:high"
+        ]
+      },
+      "worker": {
+        "description": "単一で汎用タスクをこなせるバランスの良い主力モデル",
+        "candidates": [
+          "claude-code:claude-opus-5-5:medium",
+          "antigravity:gemini-4-neon:medium"
+        ]
+      },
+      "cheap-worker": {
+        "description": "軽量で強力なモデル。Agentic な動きは申し分ないがモデルサイズが小さく知識が不足しやすいため、advisor による補完を推奨する組",
+        "candidates": [
+          "pi:opencode-go/deepseek-v4.1-flash:high",
+          "command-code:deepseek/deepseek-v4.1-flash-fast:high",
+          "claude-code:sonnet:medium"
+        ]
+      },
+      "scout": {
+        "description": "explore など範囲が限られた探索・軽量タスク担当",
+        "candidates": [
+          "pi:opencode-go/deepseek-v4.1-flash:low",
+          "command-code:deepseek/deepseek-v4.1-flash-fast:low",
+          "pi:openai-codex/gpt-6-luna:low",
+          "claude-code:claude-haiku-5-5:low"
+        ]
+      }
+    },
+    "featured": {
+      "writer": {
+        "description": "文書の執筆と推敲。人間が読む自然な文章を書く専用枠",
+        "candidates": [
+          "antigravity:gemini-4-neon:medium"
+        ]
+      },
+      "ui-design": {
+        "description": "UI デザイン・レイアウト設計・見た目の作り込み専用枠",
+        "candidates": [
+          "claude-code:claude-opus-5-5:medium"
+        ]
+      }
+    }
+  },
+  "panels": {
+    "review": {
+      "description": "異ベンダー並列合議レビュー",
+      "candidates": [
+        "claude-code:claude-opus-5-5:xhigh",
+        "pi:openai-codex/gpt-6.1-terra:high",
+        "antigravity:gemini-4-neon:high"
+      ]
+    }
+  }
+}

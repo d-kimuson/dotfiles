@@ -3,15 +3,7 @@
 .config/herdr/config.toml
 .pi/agent/extensions/herdr-auto-title.ts
 .pi/agent/extensions/opencode-muse-reasoning.ts
-.claude/CLAUDE.md
-.claude/commands
-.codex/AGENTS.md
-.codex/prompts
-.commandcode/AGENTS.md
-.commandcode/commands
-.gemini/AGENTS.md
 .cursor/commands
-.config/opencode/AGENTS.md
 .config/opencode/commands
 .pi/prompts
-.pi/agent/prompts
+.config/opencode/skills

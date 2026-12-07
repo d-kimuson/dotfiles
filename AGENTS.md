@@ -16,7 +16,7 @@
 │   ├── dot_codex/           # ~/.codex: skills への symlink
 │   ├── private_dot_config/  # ~/.config: home-manager、mise、zabrze、opencode など
 │   └── private_dot_pi/      # ~/.pi: Pi の設定、Pi 固有の AGENTS、拡張 (keybindings は internal-cli が生成)
-├── agents-harness/  # ~/.agents の正本 (.agents/)。旧ハーネスは skills/legacy-harness/ (agent-core CLI を含む)。~/.agents は chezmoi がこれへの symlink にする
+├── agents-harness/  # ~/.agents の正本 (.agents/) と ah CLI・skills/。~/.agents は chezmoi が .agents/ への symlink にする
 ├── config/          # internal-cli がマージ・生成して配布する設定
 │   ├── agent/       # Agent 設定の master (MCP、キーバインド、Claude/Codex/Command Code、Pi)
 │   └── starship.toml
@@ -40,7 +40,7 @@
 | `mise install && mise reshim` | CLI とランタイムが入る | mise の設定だけを変更した (`chezmoi apply` の後) |
 | `pnpm --dir internal exec tsc -p ~/.claude/local-plugins/<name> --noEmit` → 配布先で `claude plugin test` | ローカルプラグインの型検査とテスト | `chezmoi/dot_claude/local-plugins/` を変更した (`chezmoi apply` の後) |
 | `node internal/src/cli.ts mcp deliver` / `merge-config` / `pi-agent deliver` / `keybindings deliver` | 設定を生成・マージして配布できる | `config/` か配布ロジックを変更した (変更に対応するものだけ) |
-| `pnpm --dir agents-harness test` → `pnpm --dir agents-harness exec tsc -p . --noEmit` → `node agents-harness/.agents/skills/legacy-harness/scripts/agent-core.ts --root agents-harness verify` | agent-core CLI のテストと型検査、harness の構成 (frontmatter・参照) | `agents-harness/` を変更した。symlink なので `chezmoi apply` なしで実機に反映される |
+| `pnpm --dir agents-harness test` → `pnpm --dir agents-harness exec tsc -p . --noEmit` → `ah doctor` → `ah poteto-mode validate` | `ah` CLI・legacy-harness のテストと型検査、harness の構成 (playbooks・skills・参照) | `agents-harness/` を変更した。symlink なので `chezmoi apply` なしで実機に反映される |
 | `node agents-harness/.agents/skills/legacy-harness/playbooks/configure-harness/scripts/decisions.ts check` | configure-harness のテンプレートの判断記録 | `agents-harness/.agents/skills/legacy-harness/playbooks/configure-harness/` か recommended-patterns の `agent-harness/` を変更した |
 | `node internal/src/cli.ts npm-shadowing check` | mise の npm CLI を `npm i -g` 側がシャドウしていない | マシンに配る npm CLI を追加・更新・削除した (`mise install` の後) |
 

@@ -37,14 +37,10 @@ conflict ごとに `chezmoi diff --no-pager <target>` を読む。`-` の行が 
 
 ### 3. 反映
 
-次の順に実行する。Bash の呼び出しをまたぐと `source` の結果が失われるため、`home-manager switch` は `source` と同じ呼び出しで実行する。`home-manager switch` は数分かかることがあるため、タイムアウトは長めに取る。
+次のスクリプトを実行する (`home-manager switch` は数分かかることがあるため、タイムアウトは長めに取る)。
 
 ```bash
-chezmoi apply --no-tty --keep-going </dev/null
-source shell/envrc.sh && home-manager switch
-node internal/src/cli.ts pi-agent deliver
-node internal/src/cli.ts merge-config
-node internal/src/cli.ts keybindings deliver
+./scripts/dotfiles-apply.sh </dev/null
 ```
 
 終了コードだけでなく、標準出力・標準エラーの警告も確認する (`--keep-going` は失敗した対象を飛ばして続行する)。
@@ -68,7 +64,7 @@ node internal/src/cli.ts keybindings deliver
 
 ## 成果物
 
-- source state と一致した実機 (chezmoi、home-manager、Pi 設定、Claude/Codex/Command Code のマージ設定、キーバインド)
+- source state と一致した実機 (chezmoi、home-manager、Pi 設定、Claude/Codex/Command Code のマージ設定、キーバインド、slash commands)
 - conflict の解消やエラーの修正でリポジトリを変更した場合のコミット
 - 次の内容を含む報告:
   - conflict ごとの差分の要約と、選んだ対応 (上書き、source state へ取り込み、ローカルファイルへ移動)

@@ -99,7 +99,7 @@ snippet = "agent --yolo"
 [[snippets]]
 name = "dotfiles apply"
 trigger = "dotfiles-apply"
-snippet = "chezmoi apply --no-tty --keep-going && source ~/.local/share/chezmoi/shell/envrc.sh && home-manager switch && source ~/.local/share/chezmoi/shell/sharedrc.sh && internal-cli pi-agent deliver && internal-cli merge-config && internal-cli keybindings deliver"
+snippet = "~/.local/share/chezmoi/scripts/dotfiles-apply.sh"
 
 [[snippets]]
 name = "reload"

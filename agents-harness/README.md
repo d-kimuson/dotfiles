@@ -1,22 +1,22 @@
 # User Scope Harness
 
 - User Scope に配置する私専用のハーネス
-- `.agents/` が `~/.agents` の正本。chezmoi (`chezmoi/symlink_dot_agents.tmpl`) が `~/.agents` をここへの symlink にする
-- セッションごとに使い捨ての環境 (Claude Code on the web) には、配る集合を正本から変えるため、symlink ではなく `agent-core export` でコピーを配る。その環境で動かない Agent CLI 向けのファイルは `--profile claude-code-web` で外す
-- 旧ハーネスの指示 (旧 `AGENTS.md`)、Playbook、principle、prompt、agent-core CLI は `.agents/skills/legacy-harness/` にまとめている。グローバルの memory は配らず、`/legacy-harness` を呼んだときだけ有効になる
-- `npx skills add` で入れた skill など、`~/.agents` への変更のうち必要なものを commit する
+- `.agents/` が `~/.agents` の正本（`AGENTS.md`、`config/models.json`、`references/transports/`、`scripts/ah.ts`、マシン固有の `config/*.local.json`・`poteto-mode/`・`state/`）。chezmoi (`chezmoi/symlink_dot_agents.tmpl`) が `~/.agents` をここへの symlink にする
+- `skills/{group}/{name}/SKILL.md` だけはネイティブの `~/.agents/skills` 自動発見を避けるため `.agents/` の外に置き、`ah` CLI (`~/.agents/scripts/ah.ts` → `~/.local/bin/ah`) 経由で初動ロード (`ah load-context`) と動的検索・読み込み (`ah skills search` / `ah skills read`) を行う
+- frontmatter に `command: true`（またはコマンド名）を持つスキルは、`ah commands deliver` により Claude Code (`~/.claude/commands/`)・Pi (`~/.pi/agent/prompts/`)・Codex (`~/.codex/prompts/`)・Command Code (`~/.commandcode/commands/`)・Antigravity (`~/.gemini/config/skills/<cmd>/SKILL.md`) 向けの slash command を機械的に生成する
+- `.agents/config/models.json`（→ `~/.agents/config/models.json`）がロール別モデル候補とパネルの正本（Git 管理）。環境ごとの `transport` と利用可能 `providers` は Git 管理外の `~/.agents/config/providers.local.json`（または環境変数 `AH_TRANSPORT` / `AH_PROVIDERS`）で指定し、`ah models` が自動でフィルタして返す
+- `ah transport` でこの環境の SubAgent / IndependentAgent 起動手順（`.agents/references/transports/<transport>.md`）のみを取得できる
+- `poteto-mode` の Playbook 実行やセッション管理は `ah poteto-mode <subcommand>` で行う。モデル解決 (`ah models`)・transport 確認 (`ah transport`)・診断 (`ah doctor`)・スキル管理 (`ah skills`) はトップレベルコマンドとして提供する
+- 旧ハーネスは `skills/legacy/legacy-harness/` にまとめている (`/legacy-harness`)
 - 外部 CLI の自動生成物やローカル状態など、Git 管理外にするファイルは `.gitignore` で除外している
 
-## 開発中の CLI
-
-- 本番の harness root は `~/.agents`。CLI 本体は `~/.agents/skills/legacy-harness/scripts/agent-core.ts`
-- 開発中は `--root .` でリポジトリ直下を root として試す
+## CLI と検証
 
 ```sh
-pnpm agent-core:dev playbooks list
-pnpm agent-core:dev models list
-pnpm agent-core:dev verify
-pnpm agent-core:dev export --to "$(mktemp -d)" --profile claude-code-web
+pnpm ah doctor
+pnpm ah load-context
+pnpm ah commands deliver --dry-run
+pnpm ah poteto-mode validate
 pnpm test
 pnpm exec tsc -p . --noEmit
 ```

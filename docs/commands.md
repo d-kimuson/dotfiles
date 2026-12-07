@@ -14,6 +14,7 @@
 | Claude Code / Codex / Command Code のマージ設定 | `node internal/src/cli.ts merge-config` |
 | Pi の生成設定 | `node internal/src/cli.ts pi-agent deliver` |
 | キーバインドの配布 | `node internal/src/cli.ts keybindings deliver` |
+| スキル由来 slash commands の配布 | `~/.local/bin/ah commands deliver` |
 | MCP の共通設定 | `node internal/src/cli.ts mcp deliver` |
 
 この working tree は `~/.local/share/chezmoi` に置かれる前提である。
@@ -26,7 +27,7 @@
 
 | abbreviation | 展開内容 |
 | --- | --- |
-| `dotfiles-apply` | `chezmoi apply --no-tty --keep-going`、`envrc.sh` の読み込み、`home-manager switch`、`sharedrc.sh` の読み込み、Pi 設定配布、Claude/Codex/Command Code 設定マージ、キーバインド配布 |
+| `dotfiles-apply` | `~/.local/share/chezmoi/scripts/dotfiles-apply.sh`（`chezmoi apply --no-tty --keep-going`、`envrc.sh` の読み込み、`home-manager switch`、Pi 設定配布、Claude/Codex/Command Code 設定マージ、キーバインド配布、slash commands 配布） |
 | `reload` | `chezmoi apply`、`home-manager switch`、`sharedrc.sh` の読み込み |
 | `reload-force` | `chezmoi apply`、`home-manager switch`、ログインシェルの再起動 |
 

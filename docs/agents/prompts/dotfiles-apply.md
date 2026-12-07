@@ -12,6 +12,6 @@ Claude Code、Pi、Command Code で `/dotfiles-apply` と入力する。モデ�
 
 ## 成果物
 
-- source state と一致した実機 (chezmoi、home-manager、Pi 設定、Claude/Codex/Command Code のマージ設定、キーバインド)
+- source state と一致した実機 (chezmoi、home-manager、Pi 設定、Claude/Codex/Command Code のマージ設定、キーバインド、slash commands)
 - conflict の解消 (上書き、source state へ取り込み、Git 管理外のローカルファイルへ移動) やエラーの修正でリポジトリを変更した場合のコミット
 - conflict ごとの対応、失敗への対応、検証結果の報告
