@@ -37,6 +37,10 @@ export function getLegacyStateProvidersPath(): string {
   return join(getAgentsHome(), 'state', 'providers.json')
 }
 
+export function getSubscriptionsDir(): string {
+  return join(getAgentsHome(), 'state', 'subscriptions')
+}
+
 export function getPotetoModeHome(): string {
   return process.env.POTETO_MODE_HOME
     ? resolve(process.env.POTETO_MODE_HOME)

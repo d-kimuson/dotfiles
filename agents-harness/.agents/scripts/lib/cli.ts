@@ -17,6 +17,7 @@ import {
   resolveSkill,
   searchSkills,
 } from './skills.ts'
+import { formatSubscriptionsText, loadSubscriptions } from './subscriptions.ts'
 
 function printHelp(): void {
   console.log(`ah (agents-harness CLI)
@@ -28,6 +29,7 @@ Usage:
   ah commands deliver [--dry-run]
   ah models [role] | --panel <name>
   ah transport [--name]
+  ah subscriptions [provider] [--json]
   ah doctor
 
 Extensions:
@@ -225,6 +227,18 @@ function cmdTransport(args: string[]): number {
   return 0
 }
 
+function cmdSubscriptions(args: string[]): number {
+  const asJson = args.includes('--json')
+  const provider = args.find((a) => !a.startsWith('-'))
+  const subs = loadSubscriptions({ provider })
+  if (asJson) {
+    console.log(JSON.stringify(subs, null, 2))
+    return 0
+  }
+  console.log(formatSubscriptionsText(subs))
+  return 0
+}
+
 function cmdDoctor(): number {
   const checks = runDoctor()
   for (const c of checks) {
@@ -253,6 +267,8 @@ export async function run(argv: string[]): Promise<number> {
         return cmdModels(rest)
       case 'transport':
         return cmdTransport(rest)
+      case 'subscriptions':
+        return cmdSubscriptions(rest)
       case 'doctor':
         return cmdDoctor()
       case 'poteto-mode':
