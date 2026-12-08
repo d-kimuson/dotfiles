@@ -64,10 +64,6 @@ command: true
 
 - 作業 (ファイルの変更、調査、複数ステップのタスクなど) を伴うセッションでは、作業を始める前に `ah legacy-harness playbooks use handoff` で手順を取得し、カレントディレクトリに handoff ファイル (`.agents/handoff/${identifier}/index.md`) を作る
 
-### パーソナルダッシュボード
-
-- 作業を伴うセッションでは、`~/.agents/skills/legacy-harness/references/personal-dashboard.md` を読んで従い、着手中のタスクのカードを作業しながら更新する
-
 ### Agent の呼び出し
 
 - 使うモデルは、作業の種類を 1 つ選び、次の手順で決める
