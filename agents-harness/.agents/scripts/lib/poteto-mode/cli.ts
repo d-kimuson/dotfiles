@@ -1,23 +1,5 @@
-import { existsSync, renameSync, writeFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
-import { detectAvailableClis, formatModelsSummary, loadModelsConfig } from '../models.ts'
-import {
-  detectRepoRoot,
-  ensureRuntimeDirs,
-  getArchivedSessionsDir,
-  getModelsConfigPath,
-  getSessionsDir,
-} from '../paths.ts'
 import { resolveSkillPath } from '../skills.ts'
-import {
-  getLoadedRefs,
-  getSession,
-  listSessions,
-  markSessionArchived,
-  openBoardDb,
-  recordLoadedRef,
-  upsertSession,
-} from './db.ts'
+import { getLoadedRefs, openBoardDb, recordLoadedRef } from './db.ts'
 import { renderDepGraphAscii, renderDepGraphHtml, renderDepGraphMermaid } from './graph.ts'
 import { loadAllPlaybooks, loadPlaybookByName, loadReference, type TodoItem } from './playbook.ts'
 import { validatePlaybooks } from './validate.ts'
@@ -26,9 +8,8 @@ export function printPotetoModeHelp(): void {
   console.log(`ah poteto-mode
 
 Usage:
-  ah poteto-mode start-session [--no-playbook] [--cli <prefix>] [--parent <session-id>] <identifier>
+  ah poteto-mode list-playbooks
   ah poteto-mode use-playbook [--session <session-id>] [--force-refs] <name>
-  ah poteto-mode archive-session <session-id>
   ah poteto-mode show-dep-graph [--format ascii|mermaid|html] [--include-refs]
   ah poteto-mode validate`)
 }
@@ -65,126 +46,10 @@ function formatTodoChecklist(todos: TodoItem[]): string {
     .join('\n')
 }
 
-function cmdStartSession(args: string[]): number {
-  let noPlaybook = false
-  let cliPrefix = process.env.POTETO_MODE_CLI ?? 'agent'
-  let parentSessionId: string | null = null
-  const positional: string[] = []
-
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i]
-    if (arg === undefined) continue
-    const next = args[i + 1]
-    if (arg === '--no-playbook') {
-      noPlaybook = true
-    } else if (arg === '--cli' && next !== undefined) {
-      cliPrefix = next
-      i++
-    } else if (arg === '--parent' && next !== undefined) {
-      parentSessionId = next
-      i++
-    } else if (arg.startsWith('-')) {
-      console.error(`Unknown option: ${arg}`)
-      return 1
-    } else {
-      positional.push(arg)
-    }
+function cmdListPlaybooks(): number {
+  for (const pb of loadAllPlaybooks()) {
+    console.log(`- **${pb.name}**: ${pb.description}`)
   }
-
-  const identifier = positional[0]
-  if (!identifier) {
-    console.error(
-      'Usage: ah poteto-mode start-session [--no-playbook] [--cli <prefix>] [--parent <id>] <identifier>',
-    )
-    return 1
-  }
-
-  ensureRuntimeDirs()
-  const modelsConfig = loadModelsConfig()
-  if (!modelsConfig) {
-    const detected = detectAvailableClis()
-      .filter((c) => c.available)
-      .map((c) => `${c.name} (${c.bin})`)
-    console.log(`# poteto-mode setup required`)
-    console.log(`- config_path: ${getModelsConfigPath()}`)
-    console.log(`- detected_clis: ${detected.length > 0 ? detected.join(', ') : 'none'}`)
-    console.log(`- next: ah poteto-mode use-playbook configure-poteto-mode`)
-    return 0
-  }
-
-  const sessionId = `${cliPrefix}-${identifier}`
-  const repoRoot = detectRepoRoot()
-  const sessionFile = join(getSessionsDir(), `${sessionId}.md`)
-
-  if (!existsSync(sessionFile)) {
-    const template = `# Session: ${sessionId}
-
-- **Repo**: \`${repoRoot}\`
-- **Parent**: ${parentSessionId ? `\`${parentSessionId}\`` : 'none'}
-- **Started At**: ${new Date().toISOString()}
-
-## Todos
-
-## Handoff
-
-### ゴールと前提
-
-### 決定事項と根拠
-
-### 残課題・次アクション
-`
-    writeFileSync(sessionFile, template, 'utf8')
-  }
-
-  const db = openBoardDb()
-  try {
-    upsertSession(db, {
-      id: sessionId,
-      cliPrefix,
-      identifier,
-      repoRoot,
-      parentSessionId,
-      sessionFile,
-    })
-
-    const activeSessions = listSessions(db, { repoRoot })
-
-    console.log(`# poteto-mode session started`)
-    console.log(`- session_id: ${sessionId}`)
-    console.log(`- session_file: ${sessionFile}`)
-    console.log(`- repo_root: ${repoRoot}`)
-    console.log('')
-
-    console.log(`## Models`)
-    console.log(formatModelsSummary(modelsConfig))
-    console.log('')
-
-    const transportRef = loadReference(`transports/${modelsConfig.transport}`)
-    if (transportRef) {
-      console.log(`## Transport (${modelsConfig.transport})`)
-      console.log(transportRef.content)
-      console.log('')
-    }
-
-    if (!noPlaybook) {
-      const playbooks = loadAllPlaybooks()
-      console.log(`## Playbooks`)
-      for (const pb of playbooks) {
-        console.log(`- **${pb.name}**: ${pb.description}`)
-      }
-      console.log('')
-    }
-
-    console.log(`## Active Sessions (same repo)`)
-    for (const s of activeSessions) {
-      const selfTag = s.id === sessionId ? ' (self)' : ''
-      const parentTag = s.parent_session_id ? ` [parent: ${s.parent_session_id}]` : ''
-      console.log(`- ${s.id}${selfTag}${parentTag}`)
-    }
-  } finally {
-    db.close()
-  }
-
   return 0
 }
 
@@ -233,7 +98,7 @@ function cmdUsePlaybook(args: string[]): number {
       console.log(`\n${pb.description}`)
     }
 
-    console.log(`\n## Todos (session file へ転記して進める)`)
+    console.log(`\n## Todos (handoff ファイルの ## Todos へ転記して進める)`)
     console.log(formatTodoChecklist(pb.todos))
 
     if (pb.prompt) {
@@ -268,35 +133,6 @@ function cmdUsePlaybook(args: string[]): number {
     }
   } finally {
     db?.close()
-  }
-
-  return 0
-}
-
-function cmdArchiveSession(args: string[]): number {
-  const sessionId = args[0]
-  if (!sessionId) {
-    console.error('Usage: ah poteto-mode archive-session <session-id>')
-    return 1
-  }
-
-  ensureRuntimeDirs()
-  const db = openBoardDb()
-  try {
-    const session = getSession(db, sessionId)
-    if (!session) {
-      console.error(`Session not found: "${sessionId}"`)
-      return 1
-    }
-
-    const archivedPath = join(getArchivedSessionsDir(), basename(session.session_file))
-    if (existsSync(session.session_file)) {
-      renameSync(session.session_file, archivedPath)
-    }
-    markSessionArchived(db, sessionId, archivedPath)
-    console.log(`Archived session "${sessionId}" -> ${archivedPath}`)
-  } finally {
-    db.close()
   }
 
   return 0
@@ -355,12 +191,10 @@ export function runPotetoMode(argv: string[]): number {
   }
 
   switch (sub) {
-    case 'start-session':
-      return cmdStartSession(rest)
+    case 'list-playbooks':
+      return cmdListPlaybooks()
     case 'use-playbook':
       return cmdUsePlaybook(rest)
-    case 'archive-session':
-      return cmdArchiveSession(rest)
     case 'show-dep-graph':
       return cmdShowDepGraph(rest)
     case 'validate':

@@ -10,7 +10,7 @@ todos:
       不可逆な操作（新規 PR 作成や、既存 PR がない場合の push）を行わずに、未コミットの編集を現在のブランチへ明確な wip: コミット 1 件として永続化する。
   - type: plain
     content: |
-      再開用メモをコンテキスト外（poteto-mode のセッションファイル（~/.agents/poteto-mode/sessions/）や /tmp/<slug>-resume.md 等）に書き出す（既存の show-me-your-work 履歴や scripts/decision-log/log.sh の記録があれば複製せず参照する）。
+      再開用メモをコンテキスト外（handoff ファイル（.agents/handoff/）や /tmp/<slug>-resume.md 等）に書き出す（既存の show-me-your-work 履歴や scripts/decision-log/log.sh の記録があれば複製せず参照する）。
   - type: plain
     content: |
       現在位置、ディスク上のパス対頭の中の状態、作成コミットとツリー状態、再開時の最初の一手を一時停止レポートとして出力する。

@@ -25,6 +25,13 @@
 - `SubAgent`（同一ワークスペースで動作する Agent）や `IndependentAgent`（独立したワークスペースを持つ Agent）を起動する場合は、`ah transport` でこの環境の起動・連携手順を確認する
 - ロール別の候補モデル選定には `ah models <role>`（並列合議は `ah models --panel <name>`）を使う。利用可能なプロバイダと transport に応じて自動でフィルタされた候補が返る
 
+## Handoff
+
+- 作業 (ファイルの変更、調査、複数ステップのタスクなど) を伴うセッションでは、エージェントは作業を始める前にカレントディレクトリで `ah handoff new <session-id>` を実行し、handoff ファイル (`.agents/handoff/<yyyymmddHHMMSS>-<session-id>/index.md`) を作る。`<session-id>` には実行環境のセッション ID を指定する。ユーザーが既存の handoff ファイルを示した場合、エージェントは新しく作らずに示されたファイルへ Step を追記する
+- エージェントは handoff ファイルを、セッションの終了やコンテキストの圧縮の後に別のエージェントが質問せずに作業を続けられる状態に保つ。意味のある手順・判断・発見のたびと、コンテキストの圧縮の前に更新し、ユーザーに行動を指摘された場合は Behavioral Notes に記録する
+- 他の成果物 (PRD、計画、ADR、issue、コミット、差分) にある内容は handoff ファイルに複製せず、パスか URL で参照する
+- handoff ファイルはユーザーの発言の引用を除いて英語で書き、API キー・パスワード・個人を特定できる情報を書かず、コミットしない
+
 ## パーソナルダッシュボード
 
 - エージェントはセッション開始時に `ah dashboard session <runtime>:<session-id> --title <作業の題> [--task <タスクID>] [--parent <親セッションID>]` を実行し、パーソナルダッシュボードへ自分のセッションを登録する。`<runtime>` には `claude-code`・`codex`・`pi` などの実行環境名、`<session-id>` には実行環境のセッション ID を指定し、SubAgent として起動されたセッションは `--parent` に親のセッション ID を渡す

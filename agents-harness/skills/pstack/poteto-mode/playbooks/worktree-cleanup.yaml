@@ -18,7 +18,7 @@ todos:
     readonly: true
     when: "verify-recent-chat 行や判断に迷う worktree がある場合"
     content: |
-      同一ワークスペースの SubAgent（読み取り専用）を並列展開し、poteto-mode のセッションファイル（~/.agents/poteto-mode/sessions/）および利用中 CLI のセッション履歴（参照可能な場合）を読ませて使用状況と関連する兄弟 worktree を確認させる。
+      同一ワークスペースの SubAgent（読み取り専用）を並列展開し、handoff ファイル（.agents/handoff/）および利用中 CLI のセッション履歴（参照可能な場合）を読ませて使用状況と関連する兄弟 worktree を確認させる。
   - type: plain
     content: |
       不可逆なデータ損失がある項目（wip:N の未コミット変更や使用中 worktree）で停止してユーザーに差分を示し判断を仰ぎ、クリーン・マージ済み・未使用の削除対象セットを確定する。

@@ -1,6 +1,7 @@
 import { run as runLegacyHarness } from '../../../skills/legacy/legacy-harness/scripts/agent-core/cli.ts'
 import { deliverCommands } from './commands.ts'
 import { runDoctor } from './doctor.ts'
+import { createHandoff } from './handoff.ts'
 import {
   formatModelsSummary,
   loadModelsConfig,
@@ -44,6 +45,7 @@ Usage:
   ah dashboard
   ah dashboard session <runtime>:<session-id> [--title <title>] [--status active|waiting|done]
                        [--task <task-id>] [--parent <session-id>] [--model <model>] [--repo <owner/name>] [--cwd <path>]
+  ah handoff new [<session-id>]
   ah subscriptions [provider] [--json]
   ah doctor
 
@@ -302,6 +304,15 @@ function cmdSubscriptions(args: string[]): number {
   return 0
 }
 
+function cmdHandoff(args: string[]): number {
+  if (args[0] !== 'new' || (args[1] !== undefined && args[1].startsWith('-'))) {
+    console.error('Usage: ah handoff new [<session-id>]')
+    return 1
+  }
+  console.log(createHandoff(process.cwd(), args[1], new Date()))
+  return 0
+}
+
 function cmdDoctor(): number {
   const checks = runDoctor()
   for (const c of checks) {
@@ -334,6 +345,8 @@ export async function run(argv: string[]): Promise<number> {
         return cmdSubscriptions(rest)
       case 'dashboard':
         return cmdDashboard(rest)
+      case 'handoff':
+        return cmdHandoff(rest)
       case 'doctor':
         return cmdDoctor()
       case 'poteto-mode':

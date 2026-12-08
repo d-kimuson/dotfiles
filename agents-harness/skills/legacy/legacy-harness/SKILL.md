@@ -1,6 +1,6 @@
 ---
 name: legacy-harness
-description: 旧ユーザースコープのハーネス (対話ルール、Playbook、handoff、パーソナルダッシュボード、Agent 呼び出し) を有効にする。引数に prompt 名を渡すと、その prompt を実行する
+description: 旧ユーザースコープのハーネス (対話ルール、Playbook、Agent 呼び出し) を有効にする。引数に prompt 名を渡すと、その prompt を実行する
 argument-hint: "[prompt 名] [引数...]"
 disable-model-invocation: true
 user-invocable: true
@@ -59,10 +59,6 @@ command: true
 - `ah legacy-harness playbooks list` で一覧を取得する (`playbooks search <query>` で全文検索も可)。description から今回のユーザー要求に合うものがあれば、`ah legacy-harness playbooks use 'initialize-project'` のように本文を取得し、手順に従う
 - 合う Playbook が無ければ使わずに進めてよい
 - `playbooks use` は本文の後ろに、その Playbook が推奨する principle の全文も返す。他の原則が必要なときは `ah legacy-harness principles search <query>` で探し、`principles use '<name>'` で取得する
-
-### Handoff
-
-- 作業 (ファイルの変更、調査、複数ステップのタスクなど) を伴うセッションでは、作業を始める前に `ah legacy-harness playbooks use handoff` で手順を取得し、カレントディレクトリに handoff ファイル (`.agents/handoff/${identifier}/index.md`) を作る
 
 ### Agent の呼び出し
 

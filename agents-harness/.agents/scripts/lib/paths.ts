@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -55,37 +54,13 @@ export function getDbPath(): string {
   return join(getPotetoModeHome(), 'board.sqlite')
 }
 
-export function getSessionsDir(): string {
-  return join(getPotetoModeHome(), 'sessions')
-}
-
-export function getArchivedSessionsDir(): string {
-  return join(getPotetoModeHome(), 'archived', 'sessions')
-}
-
 export function ensureRuntimeDirs(): void {
   for (const dir of [
     getConfigDir(),
     getPotetoModeHome(),
-    getSessionsDir(),
-    getArchivedSessionsDir(),
   ]) {
     if (!existsSync(dir)) {
       mkdirSync(dir, { recursive: true })
     }
   }
-}
-
-export function detectRepoRoot(cwd: string = process.cwd()): string {
-  try {
-    const out = execFileSync('git', ['rev-parse', '--show-toplevel'], {
-      cwd,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim()
-    if (out) return out
-  } catch {
-    // fallback to cwd outside git repositories
-  }
-  return resolve(cwd)
 }
