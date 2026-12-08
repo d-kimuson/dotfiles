@@ -13,16 +13,6 @@ export interface SessionRow {
   updated_at: string
 }
 
-export interface MessageRow {
-  id: number
-  from_session: string
-  to_session: string
-  repo_root: string
-  body: string
-  read_at: string | null
-  created_at: string
-}
-
 export function openBoardDb(): DatabaseSync {
   ensureRuntimeDirs()
   const db = new DatabaseSync(getDbPath())
@@ -46,18 +36,7 @@ export function openBoardDb(): DatabaseSync {
     CREATE INDEX IF NOT EXISTS idx_sessions_repo_status
       ON sessions(repo_root, status);
 
-    CREATE TABLE IF NOT EXISTS messages (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      from_session TEXT NOT NULL,
-      to_session TEXT NOT NULL,
-      repo_root TEXT NOT NULL,
-      body TEXT NOT NULL,
-      read_at TEXT,
-      created_at TEXT NOT NULL
-    );
-
-    CREATE INDEX IF NOT EXISTS idx_messages_to_unread
-      ON messages(to_session, read_at);
+    DROP TABLE IF EXISTS messages;
 
     CREATE TABLE IF NOT EXISTS session_refs (
       session_id TEXT NOT NULL,
@@ -143,57 +122,6 @@ export function markSessionArchived(
     SET status = 'archived', session_file = ?, updated_at = ?
     WHERE id = ?
   `).run(archivedPath, now, id)
-}
-
-export function sendMessage(
-  db: DatabaseSync,
-  params: {
-    fromSession: string
-    toSession: string
-    repoRoot: string
-    body: string
-  },
-): number {
-  const now = new Date().toISOString()
-  const result = db.prepare(`
-    INSERT INTO messages (from_session, to_session, repo_root, body, created_at)
-    VALUES (?, ?, ?, ?, ?)
-  `).run(params.fromSession, params.toSession, params.repoRoot, params.body, now)
-  return Number(result.lastInsertRowid)
-}
-
-export function readMessages(
-  db: DatabaseSync,
-  toSession: string,
-  opts: { includeRead?: boolean; markAsRead?: boolean } = {},
-): MessageRow[] {
-  const rows = (
-    opts.includeRead
-      ? db
-          .prepare('SELECT * FROM messages WHERE to_session = ? ORDER BY id ASC')
-          .all(toSession)
-      : db
-          .prepare(
-            'SELECT * FROM messages WHERE to_session = ? AND read_at IS NULL ORDER BY id ASC',
-          )
-          .all(toSession)
-  ) as unknown as MessageRow[]
-
-  if (opts.markAsRead !== false && rows.length > 0) {
-    const now = new Date().toISOString()
-    db.prepare(
-      'UPDATE messages SET read_at = ? WHERE to_session = ? AND read_at IS NULL',
-    ).run(now, toSession)
-  }
-
-  return rows
-}
-
-export function countUnreadMessages(db: DatabaseSync, toSession: string): number {
-  const row = db
-    .prepare('SELECT COUNT(*) AS cnt FROM messages WHERE to_session = ? AND read_at IS NULL')
-    .get(toSession) as unknown as { cnt: number }
-  return row?.cnt ?? 0
 }
 
 export function getLoadedRefs(db: DatabaseSync, sessionId: string): Set<string> {

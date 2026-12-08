@@ -10,15 +10,12 @@ import {
 } from '../paths.ts'
 import { resolveSkillPath } from '../skills.ts'
 import {
-  countUnreadMessages,
   getLoadedRefs,
   getSession,
   listSessions,
   markSessionArchived,
   openBoardDb,
-  readMessages,
   recordLoadedRef,
-  sendMessage,
   upsertSession,
 } from './db.ts'
 import { renderDepGraphAscii, renderDepGraphHtml, renderDepGraphMermaid } from './graph.ts'
@@ -32,9 +29,6 @@ Usage:
   ah poteto-mode start-session [--no-playbook] [--cli <prefix>] [--parent <session-id>] <identifier>
   ah poteto-mode use-playbook [--session <session-id>] [--force-refs] <name>
   ah poteto-mode archive-session <session-id>
-  ah poteto-mode board list [--all]
-  ah poteto-mode board send --from <session-id> --to <session-id> <message>
-  ah poteto-mode board read --session <session-id> [--all]
   ah poteto-mode show-dep-graph [--format ascii|mermaid|html] [--include-refs]
   ah poteto-mode validate`)
 }
@@ -154,13 +148,11 @@ function cmdStartSession(args: string[]): number {
     })
 
     const activeSessions = listSessions(db, { repoRoot })
-    const unreadCount = countUnreadMessages(db, sessionId)
 
     console.log(`# poteto-mode session started`)
     console.log(`- session_id: ${sessionId}`)
     console.log(`- session_file: ${sessionFile}`)
     console.log(`- repo_root: ${repoRoot}`)
-    console.log(`- unread_messages: ${unreadCount}`)
     console.log('')
 
     console.log(`## Models`)
@@ -310,99 +302,6 @@ function cmdArchiveSession(args: string[]): number {
   return 0
 }
 
-function cmdBoard(args: string[]): number {
-  const sub = args[0]
-  const rest = args.slice(1)
-  const db = openBoardDb()
-
-  try {
-    if (sub === 'list') {
-      const showAll = rest.includes('--all')
-      const repoRoot = showAll ? undefined : detectRepoRoot()
-      const sessions = listSessions(db, { repoRoot, includeArchived: showAll })
-      if (sessions.length === 0) {
-        console.log('(no sessions)')
-        return 0
-      }
-      for (const s of sessions) {
-        const unread = countUnreadMessages(db, s.id)
-        console.log(
-          `- ${s.id} [${s.status}] unread=${unread} repo=${s.repo_root} file=${s.session_file}`,
-        )
-      }
-      return 0
-    }
-
-    if (sub === 'send') {
-      let fromSession = ''
-      let toSession = ''
-      const bodyParts: string[] = []
-      for (let i = 0; i < rest.length; i++) {
-        const cur = rest[i]
-        const next = rest[i + 1]
-        if (cur === '--from' && next !== undefined) {
-          fromSession = next
-          i++
-        } else if (cur === '--to' && next !== undefined) {
-          toSession = next
-          i++
-        } else if (cur !== undefined) {
-          bodyParts.push(cur)
-        }
-      }
-      const body = bodyParts.join(' ').trim()
-      if (!fromSession || !toSession || !body) {
-        console.error(
-          'Usage: ah poteto-mode board send --from <session-id> --to <session-id> <message>',
-        )
-        return 1
-      }
-      const msgId = sendMessage(db, {
-        fromSession,
-        toSession,
-        repoRoot: detectRepoRoot(),
-        body,
-      })
-      console.log(`Message #${msgId} sent: ${fromSession} -> ${toSession}`)
-      return 0
-    }
-
-    if (sub === 'read') {
-      let sessionId = process.env.POTETO_MODE_SESSION ?? ''
-      let includeRead = false
-      for (let i = 0; i < rest.length; i++) {
-        const cur = rest[i]
-        const next = rest[i + 1]
-        if (cur === '--session' && next !== undefined) {
-          sessionId = next
-          i++
-        } else if (cur === '--all') {
-          includeRead = true
-        }
-      }
-      if (!sessionId) {
-        console.error('Usage: ah poteto-mode board read --session <session-id> [--all]')
-        return 1
-      }
-      const messages = readMessages(db, sessionId, { includeRead, markAsRead: true })
-      if (messages.length === 0) {
-        console.log('(no messages)')
-        return 0
-      }
-      for (const m of messages) {
-        const state = m.read_at ? 'read' : 'new'
-        console.log(`[#${m.id} ${state}] ${m.created_at} from=${m.from_session}: ${m.body}`)
-      }
-      return 0
-    }
-
-    console.error('Usage: ah poteto-mode board <list|send|read> ...')
-    return 1
-  } finally {
-    db.close()
-  }
-}
-
 function cmdShowDepGraph(args: string[]): number {
   let format: 'ascii' | 'mermaid' | 'html' = 'ascii'
   let includeRefs = false
@@ -462,8 +361,6 @@ export function runPotetoMode(argv: string[]): number {
       return cmdUsePlaybook(rest)
     case 'archive-session':
       return cmdArchiveSession(rest)
-    case 'board':
-      return cmdBoard(rest)
     case 'show-dep-graph':
       return cmdShowDepGraph(rest)
     case 'validate':

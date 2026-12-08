@@ -11,7 +11,7 @@ todos:
       df -h / で現状を記録し、scripts/worktree-audit.sh [-b <pr-base-ref>] [repo-path] を実行して worktree の分類一覧を取得する（履歴走査は遅いためバックグラウンド実行する）。
   - type: plain
     content: |
-      poteto-mode board list およびユーザー確認によりアクティブセッションの一覧を取得し、監査結果の候補と突き合わせる。
+      パーソナルダッシュボード (`ah dashboard` が示す文書) の進行中・待ちのセッションとユーザー確認によりアクティブセッションの一覧を取得し、監査結果の候補と突き合わせる。
   - type: agent
     role: scout
     worktree: false
@@ -36,7 +36,7 @@ prompt: |
     - `principles/encode-lessons-in-structure` に従い、worktree のパスは必ず `git worktree list` から取得し手打ちしない（手打ちの相対パスや推測パスは、別ディレクトリ配下に配置された worktree を見落とすため）。
     - サイズ・経過日数・マージ状態・未コミット作業・PR 状態・最後に触れたセッションで各 worktree を分類し、推奨バケットを算出する。
   - 権威ある真実源（バケットは助言であり許可ではない）:
-    - `principles/prove-it-works` に従い、`poteto-mode board list` およびユーザー確認で得たアクティブセッションこそが実成果物である。全候補と突き合わせ、監査スクリプトが `safe` と判定した worktree でもアクティブなセッションが使用している場合はセッション側が優先する。
+    - `principles/prove-it-works` に従い、パーソナルダッシュボードの進行中・待ちのセッションとユーザー確認で得たアクティブセッションこそが実成果物である。全候補と突き合わせ、監査スクリプトが `safe` と判定した worktree でもアクティブなセッションが使用している場合はセッション側が優先する。
   - 削除前の使用状況確認:
     - `principles/guard-the-context-window` に従い、大容量のセッション履歴は同一ワークスペースの SubAgent（読み取り専用）を並列展開して読ませ、セッションがアクティブまたは継続中か、どの worktree に触れているかを報告させる。
     - アクティブなセッションがバックグラウンドエージェント経由で arena や再現用ツリーを兄弟 worktree に展開している場合、一覧に明示されていなくても使用中とみなす。各エージェントのロールは `models.json` のロール（`scout` / `cheap-worker` / `worker` 等）から作業内容に応じて選定する。
