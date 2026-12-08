@@ -305,224 +305,32 @@
 </dpk-app>
 
 <!--
-  ダッシュボードのデータはこの 1 か所だけに置く。ホストに上げるときは、この要素の中身だけを差し替える。
-  data-src="<url>" を付けると、中身の代わりに外部の JSON を読む (データを別ファイルに分けられるホスト向け)。
-  タスクとセッションの対応は sessions[].taskId と sessions[].parentSessionId だけが持つ。
+  ダッシュボードのデータは、この要素の中にだけ JSON Lines (1 行 1 件、kind は task か session) で置く。
+  ホストに上げた後は、ah dashboard が出す行単位の置き換えで更新する。行の並びは新しいものが上。
+  タスクとセッションの対応は session の taskId と parentSessionId だけが持つ。
   カードの担当 (要確認・エージェント・自分) は保存せず、列とセッションの状態から導く。
   以下はテンプレート確認用のダミーデータである。
 -->
-<script type="application/json" id="dashboard-data">
-{
-  "version": 1,
-  "updatedAt": "2026-12-08T09:30:00+09:00",
-  "tasks": [
-    {
-      "id": "ah-dashboard",
-      "number": 1,
-      "title": "パーソナルダッシュボードを作り直す",
-      "description": "セッションの登録とタスクの Kanban を 1 つのページにまとめる。",
-      "column": "doing",
-      "today": false,
-      "tags": ["dotfiles"],
-      "start": null,
-      "due": "2026-12-12",
-      "links": [{ "url": "https://github.com/example/dotfiles/pull/42", "label": "PR #42" }],
-      "log": [
-        { "at": "2026-12-08 08:10", "author": "claude-code", "text": "テンプレートの構成を決めた" },
-        { "at": "2026-12-08 09:20", "author": "本人", "text": "dev-process-kit の最新版を使う" }
-      ]
-    },
-    {
-      "id": "orca-transport",
-      "number": 2,
-      "title": "orca transport のコマンド例を整える",
-      "description": "",
-      "column": "done",
-      "today": false,
-      "tags": ["dotfiles"],
-      "start": null,
-      "due": null,
-      "links": [],
-      "log": [{ "at": "2026-12-07 22:00", "author": "claude-code", "text": "3 パターンを pi で検証して完了" }]
-    },
-    {
-      "id": "readme-cleanup",
-      "number": 3,
-      "title": "generic-env の README を整理する",
-      "description": "ユーザースコープの説明を抽象化する。",
-      "column": "human",
-      "today": false,
-      "tags": ["generic-env"],
-      "start": null,
-      "due": null,
-      "links": [],
-      "log": [{ "at": "2026-12-08 07:40", "author": "pi", "text": "書き直しを終えた。レビュー待ち" }]
-    },
-    {
-      "id": "tax-receipts",
-      "number": 4,
-      "title": "11 月分の領収書を整理する",
-      "description": "",
-      "column": "doing",
-      "today": false,
-      "tags": ["事務"],
-      "start": null,
-      "due": "2026-12-10",
-      "links": [],
-      "log": []
-    },
-    {
-      "id": "local-llm-bench",
-      "number": 5,
-      "title": "ローカル LLM の新しいモデルを計測する",
-      "description": "",
-      "column": "todo",
-      "today": true,
-      "tags": ["local-llm"],
-      "start": null,
-      "due": null,
-      "links": [],
-      "log": []
-    },
-    {
-      "id": "zsh-review",
-      "number": 6,
-      "title": "zsh の起動時間を見直す",
-      "description": "",
-      "column": "todo",
-      "today": false,
-      "tags": ["dotfiles"],
-      "start": "2026-12-15",
-      "due": null,
-      "links": [],
-      "log": []
-    },
-    {
-      "id": "gpu-choice",
-      "number": 7,
-      "title": "ローカル LLM 用の GPU を選ぶ",
-      "description": "候補は 2 つまで絞った。予算を決めるまで進めない。",
-      "column": "human",
-      "today": false,
-      "tags": ["local-llm"],
-      "start": null,
-      "due": null,
-      "links": [],
-      "log": []
-    },
-    {
-      "id": "old-task",
-      "number": 8,
-      "title": "アーカイブ済みのタスク",
-      "description": "",
-      "column": "archived",
-      "today": false,
-      "tags": [],
-      "start": null,
-      "due": null,
-      "links": [],
-      "log": []
-    }
-  ],
-  "sessions": [
-    {
-      "id": "claude-code:700c0245-7385-4fdd-8606-bbecb96c18b1",
-      "runtime": "claude-code",
-      "model": "claude-opus-5-5",
-      "repo": "d-kimuson/dotfiles",
-      "cwd": "~/.local/share/chezmoi",
-      "title": "ダッシュボードのテンプレートを作る",
-      "status": "active",
-      "taskId": "ah-dashboard",
-      "parentSessionId": null,
-      "startedAt": "2026-12-08T06:57:00+09:00",
-      "updatedAt": "2026-12-08T09:30:00+09:00"
-    },
-    {
-      "id": "pi:2f6d1c80",
-      "runtime": "pi",
-      "model": "opencode-go/deepseek-v4.1-flash",
-      "repo": "d-kimuson/dotfiles",
-      "cwd": "~/.local/share/chezmoi",
-      "title": "kit の Kanban の data プロパティを調べる",
-      "status": "done",
-      "taskId": "ah-dashboard",
-      "parentSessionId": "claude-code:700c0245-7385-4fdd-8606-bbecb96c18b1",
-      "startedAt": "2026-12-08T08:00:00+09:00",
-      "updatedAt": "2026-12-08T08:20:00+09:00"
-    },
-    {
-      "id": "codex:019a7e3b",
-      "runtime": "codex",
-      "model": "gpt-5.5-codex",
-      "repo": "d-kimuson/dotfiles",
-      "cwd": "~/repos/dotfiles/review-dashboard",
-      "title": "ダッシュボードの差分をレビューする",
-      "status": "active",
-      "taskId": "ah-dashboard",
-      "parentSessionId": "claude-code:700c0245-7385-4fdd-8606-bbecb96c18b1",
-      "startedAt": "2026-12-08T09:10:00+09:00",
-      "updatedAt": "2026-12-08T09:25:00+09:00"
-    },
-    {
-      "id": "pi:3b90e7d1",
-      "runtime": "pi",
-      "model": "opencode-go/deepseek-v4.1-flash",
-      "repo": "d-kimuson/dotfiles",
-      "cwd": "~/repos/dotfiles/review-dashboard",
-      "title": "レビュー指摘の再現手順を確かめる",
-      "status": "active",
-      "taskId": "ah-dashboard",
-      "parentSessionId": "codex:019a7e3b",
-      "startedAt": "2026-12-08T09:20:00+09:00",
-      "updatedAt": "2026-12-08T09:28:00+09:00"
-    },
-    {
-      "id": "pi:8c41aa02",
-      "runtime": "pi",
-      "model": "opencode-go/deepseek-v4.1-flash",
-      "repo": "d-kimuson/claude-code-generic-env",
-      "cwd": "~/repos/claude-code-generic-env/readme-abstract-user-scope",
-      "title": "README のユーザースコープの節を書き直す",
-      "status": "waiting",
-      "taskId": "readme-cleanup",
-      "parentSessionId": null,
-      "startedAt": "2026-12-08T07:00:00+09:00",
-      "updatedAt": "2026-12-08T07:40:00+09:00"
-    },
-    {
-      "id": "claude-code:session_01HqWeb",
-      "runtime": "claude-code",
-      "model": "claude-sonnet-5-5",
-      "repo": "d-kimuson/dotfiles",
-      "cwd": "/workspace/dotfiles",
-      "title": "orca transport の手順を検証する",
-      "status": "done",
-      "taskId": "orca-transport",
-      "parentSessionId": null,
-      "startedAt": "2026-12-07T20:00:00+09:00",
-      "updatedAt": "2026-12-07T22:00:00+09:00"
-    },
-    {
-      "id": "claude-code:5b2e9f10",
-      "runtime": "claude-code",
-      "model": "claude-haiku-5-5",
-      "repo": null,
-      "cwd": "~",
-      "title": "zsh の補完が遅い原因を調べる",
-      "status": "active",
-      "taskId": null,
-      "parentSessionId": null,
-      "startedAt": "2026-12-08T09:00:00+09:00",
-      "updatedAt": "2026-12-08T09:28:00+09:00"
-    }
-  ]
-}
+<script type="application/jsonl" id="dashboard-data">
+{"kind":"session","id":"claude-code:700c0245-7385-4fdd-8606-bbecb96c18b1","runtime":"claude-code","model":"claude-opus-5-5","repo":"d-kimuson/dotfiles","cwd":"~/.local/share/chezmoi","title":"ダッシュボードのテンプレートを作る","status":"active","taskId":"ah-dashboard","parentSessionId":null,"startedAt":"2026-12-08T06:57:00+09:00","updatedAt":"2026-12-08T09:30:00+09:00"}
+{"kind":"session","id":"pi:2f6d1c80","runtime":"pi","model":"opencode-go/deepseek-v4.1-flash","repo":"d-kimuson/dotfiles","cwd":"~/.local/share/chezmoi","title":"kit の Kanban の data プロパティを調べる","status":"done","taskId":"ah-dashboard","parentSessionId":"claude-code:700c0245-7385-4fdd-8606-bbecb96c18b1","startedAt":"2026-12-08T08:00:00+09:00","updatedAt":"2026-12-08T08:20:00+09:00"}
+{"kind":"session","id":"codex:019a7e3b","runtime":"codex","model":"gpt-5.5-codex","repo":"d-kimuson/dotfiles","cwd":"~/repos/dotfiles/review-dashboard","title":"ダッシュボードの差分をレビューする","status":"active","taskId":"ah-dashboard","parentSessionId":"claude-code:700c0245-7385-4fdd-8606-bbecb96c18b1","startedAt":"2026-12-08T09:10:00+09:00","updatedAt":"2026-12-08T09:25:00+09:00"}
+{"kind":"session","id":"pi:3b90e7d1","runtime":"pi","model":"opencode-go/deepseek-v4.1-flash","repo":"d-kimuson/dotfiles","cwd":"~/repos/dotfiles/review-dashboard","title":"レビュー指摘の再現手順を確かめる","status":"active","taskId":"ah-dashboard","parentSessionId":"codex:019a7e3b","startedAt":"2026-12-08T09:20:00+09:00","updatedAt":"2026-12-08T09:28:00+09:00"}
+{"kind":"session","id":"pi:8c41aa02","runtime":"pi","model":"opencode-go/deepseek-v4.1-flash","repo":"d-kimuson/claude-code-generic-env","cwd":"~/repos/claude-code-generic-env/readme-abstract-user-scope","title":"README のユーザースコープの節を書き直す","status":"waiting","taskId":"readme-cleanup","parentSessionId":null,"startedAt":"2026-12-08T07:00:00+09:00","updatedAt":"2026-12-08T07:40:00+09:00"}
+{"kind":"session","id":"claude-code:session_01HqWeb","runtime":"claude-code","model":"claude-sonnet-5-5","repo":"d-kimuson/dotfiles","cwd":"/workspace/dotfiles","title":"orca transport の手順を検証する","status":"done","taskId":"orca-transport","parentSessionId":null,"startedAt":"2026-12-07T20:00:00+09:00","updatedAt":"2026-12-07T22:00:00+09:00"}
+{"kind":"session","id":"claude-code:5b2e9f10","runtime":"claude-code","model":"claude-haiku-5-5","repo":null,"cwd":"~","title":"zsh の補完が遅い原因を調べる","status":"active","taskId":null,"parentSessionId":null,"startedAt":"2026-12-08T09:00:00+09:00","updatedAt":"2026-12-08T09:28:00+09:00"}
+{"kind":"task","id":"ah-dashboard","number":1,"title":"パーソナルダッシュボードを作り直す","description":"セッションの登録とタスクの Kanban を 1 つのページにまとめる。","column":"doing","today":false,"tags":["dotfiles"],"start":null,"due":"2026-12-12","links":[{"url":"https://github.com/example/dotfiles/pull/42","label":"PR #42"}],"log":[{"at":"2026-12-08 08:10","author":"claude-code","text":"テンプレートの構成を決めた"},{"at":"2026-12-08 09:20","author":"本人","text":"dev-process-kit の最新版を使う"}]}
+{"kind":"task","id":"orca-transport","number":2,"title":"orca transport のコマンド例を整える","description":"","column":"done","today":false,"tags":["dotfiles"],"start":null,"due":null,"links":[],"log":[{"at":"2026-12-07 22:00","author":"claude-code","text":"3 パターンを pi で検証して完了"}]}
+{"kind":"task","id":"readme-cleanup","number":3,"title":"generic-env の README を整理する","description":"ユーザースコープの説明を抽象化する。","column":"human","today":false,"tags":["generic-env"],"start":null,"due":null,"links":[],"log":[{"at":"2026-12-08 07:40","author":"pi","text":"書き直しを終えた。レビュー待ち"}]}
+{"kind":"task","id":"tax-receipts","number":4,"title":"11 月分の領収書を整理する","description":"","column":"doing","today":false,"tags":["事務"],"start":null,"due":"2026-12-10","links":[],"log":[]}
+{"kind":"task","id":"local-llm-bench","number":5,"title":"ローカル LLM の新しいモデルを計測する","description":"","column":"todo","today":true,"tags":["local-llm"],"start":null,"due":null,"links":[],"log":[]}
+{"kind":"task","id":"zsh-review","number":6,"title":"zsh の起動時間を見直す","description":"","column":"todo","today":false,"tags":["dotfiles"],"start":"2026-12-15","due":null,"links":[],"log":[]}
+{"kind":"task","id":"gpu-choice","number":7,"title":"ローカル LLM 用の GPU を選ぶ","description":"候補は 2 つまで絞った。予算を決めるまで進めない。","column":"human","today":false,"tags":["local-llm"],"start":null,"due":null,"links":[],"log":[]}
+{"kind":"task","id":"old-task","number":8,"title":"アーカイブ済みのタスク","description":"","column":"archived","today":false,"tags":[],"start":null,"due":null,"links":[],"log":[]}
 </script>
 
 <script type="module">
   // データ (#dashboard-data) から、Kanban の base data と、セッションの一覧・パネルの表示を作る。
-  // Kanban の変換規則は ah の dashboard コマンドと同じであること (カード id = task.id、担当と予約タグの導き方)。
   const COLUMNS = [
     { id: "todo", label: "Todo", color: "gray" },
     { id: "doing", label: "進行中", color: "blue" },
@@ -541,14 +349,16 @@
     done: { label: "完了", order: 2 },
   };
 
-  async function loadData() {
-    const el = document.getElementById("dashboard-data");
-    const src = el.dataset.src;
-    if (src) {
-      const res = await fetch(src);
-      return res.json();
-    }
-    return JSON.parse(el.textContent);
+  function loadData() {
+    const records = document
+      .getElementById("dashboard-data")
+      .textContent.split("\n")
+      .filter((line) => line.trim() !== "")
+      .map((line) => JSON.parse(line));
+    return {
+      tasks: records.filter((r) => r.kind === "task"),
+      sessions: records.filter((r) => r.kind === "session"),
+    };
   }
 
   // ---- 表示用の小さな関数 ----
@@ -706,11 +516,11 @@
             : h("span", { class: "pd-mono" }, s.parentSessionId),
         ),
       h("dt", {}, "モデル"),
-      h("dd", {}, s.model),
+      h("dd", {}, s.model ?? "不明"),
       h("dt", {}, "リポジトリ"),
       h("dd", {}, s.repo ?? "なし"),
       h("dt", {}, "cwd"),
-      h("dd", { class: "pd-mono" }, s.cwd),
+      h("dd", { class: "pd-mono" }, s.cwd ?? "不明"),
       h("dt", {}, "期間"),
       h("dd", {}, `${dateTime(s.startedAt)} 〜 ${dateTime(s.updatedAt)}`),
       h("dt", {}, "ID"),
@@ -743,7 +553,7 @@
               "span",
               { class: "pd-meta" },
               h("span", { class: "pd-runtime" }, s.runtime),
-              !inPanel && h("span", { class: "pd-cwd" }, s.cwd),
+              !inPanel && s.cwd && h("span", { class: "pd-cwd" }, s.cwd),
             ),
           ),
           h("span", { class: "pd-when" }, ago(s.updatedAt)),
@@ -898,7 +708,7 @@
 
   // ---- 起動 ----
 
-  const data = await loadData();
+  const data = loadData();
   const idx = index(data);
   setBaseData(board, toKanban(data, idx));
   renderSessionsPage(data, idx);

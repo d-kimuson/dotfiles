@@ -24,3 +24,11 @@
 
 - `SubAgent`（同一ワークスペースで動作する Agent）や `IndependentAgent`（独立したワークスペースを持つ Agent）を起動する場合は、`ah transport` でこの環境の起動・連携手順を確認する
 - ロール別の候補モデル選定には `ah models <role>`（並列合議は `ah models --panel <name>`）を使う。利用可能なプロバイダと transport に応じて自動でフィルタされた候補が返る
+
+## パーソナルダッシュボード
+
+- エージェントはセッション開始時に `ah dashboard session <runtime>:<session-id> --title <作業の題> [--task <タスクID>] [--parent <親セッションID>]` を実行し、パーソナルダッシュボードへ自分のセッションを登録する。`<runtime>` には `claude-code`・`codex`・`pi` などの実行環境名、`<session-id>` には実行環境のセッション ID を指定し、SubAgent として起動されたセッションは `--parent` に親のセッション ID を渡す
+- `ah dashboard session` はダッシュボード文書の `url` と置換前後の文字列 (`oldText`・`newText`) を含む JSON を出力する。エージェントは利用可能な MCP など `url` の文書を編集できる手段で文書中の `oldText` を `newText` に置き換え、`url` が未設定と出力された場合は登録を行わない
+- エージェントは人間の判断・確認を待つときに `--status waiting`、作業を再開したときに `--status active`、作業を終えたときに `--status done` を `ah dashboard session` に渡してダッシュボードを更新する
+- 文書中の `oldText` が一致せず置換に失敗した場合、エージェントはダッシュボード文書を読み直し、自分の ID を含む行を `newText` の行で置き換える
+- セッション開始時のダッシュボード登録に失敗しても、エージェントは本来の作業を止めない

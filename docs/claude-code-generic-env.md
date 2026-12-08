@@ -57,11 +57,13 @@ chezmoi apply ~/.agents ~/.claude/CLAUDE.md ~/.local/bin/ah
 # Lock this environment to single-provider Claude Code transport.
 # `ah models` automatically filters `~/.agents/config/models.json` to `claude-code` only,
 # and `ah transport` returns `claude-code.md`.
+# `dashboard.url` is the personal dashboard that `ah dashboard` points sessions to.
 mkdir -p ~/.agents/config
 cat >~/.agents/config/providers.local.json <<'EOF'
 {
   "transport": "claude-code",
-  "providers": ["claude-code"]
+  "providers": ["claude-code"],
+  "dashboard": { "url": "TBD" }
 }
 EOF
 
@@ -113,6 +115,13 @@ if ((${#mise_dirs[@]} > 0)); then
   done
 fi
 ```
+
+## パーソナルダッシュボード
+
+`providers.local.json` の `dashboard.url` に、パーソナルダッシュボードの文書の URL を書く。URL は未定 (TBD) である。
+
+- `ah dashboard` は、設定した URL とテンプレート (`~/.agents/references/dashboard/template.html`) のパスを出力する。
+- `ah dashboard session <runtime>:<session-id> ...` は、セッションの行を書き換えるための置き換え前と後の文字列を出力する。文書への書き込みは、この環境で使える MCP を使ってエージェントが行う。
 
 ## セッション内での更新
 

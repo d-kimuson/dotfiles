@@ -18,6 +18,18 @@ import {
   searchSkills,
 } from './skills.ts'
 import { formatSubscriptionsText, loadSubscriptions } from './subscriptions.ts'
+import {
+  detectRepo,
+  getDashboardUrl,
+  loadSessionState,
+  localIsoString,
+  nextSessionRecord,
+  saveSessionState,
+  SESSION_STATUSES,
+  type SessionStatus,
+  sessionEdit,
+  TEMPLATE_PATH,
+} from './dashboard.ts'
 
 function printHelp(): void {
   console.log(`ah (agents-harness CLI)
@@ -29,6 +41,9 @@ Usage:
   ah commands deliver [--dry-run]
   ah models [role] | --panel <name>
   ah transport [--name]
+  ah dashboard
+  ah dashboard session <runtime>:<session-id> [--title <title>] [--status active|waiting|done]
+                       [--task <task-id>] [--parent <session-id>] [--model <model>] [--repo <owner/name>] [--cwd <path>]
   ah subscriptions [provider] [--json]
   ah doctor
 
@@ -227,6 +242,54 @@ function cmdTransport(args: string[]): number {
   return 0
 }
 
+function cmdDashboard(args: string[]): number {
+  const url = getDashboardUrl()
+  if (args[0] === undefined) {
+    console.log(`url: ${url ?? '(not configured: set dashboard.url in providers.local.json)'}`)
+    console.log(`template: ${TEMPLATE_PATH}`)
+    return 0
+  }
+  if (args[0] !== 'session' || !args[1] || args[1].startsWith('--')) {
+    console.error('Usage: ah dashboard session <runtime>:<session-id> [options]')
+    return 1
+  }
+  const flags = new Map<string, string>()
+  for (let i = 2; i < args.length; i += 2) {
+    const key = args[i]
+    const value = args[i + 1]
+    if (!key?.startsWith('--') || value === undefined) {
+      console.error(`Invalid option: ${key ?? ''}`)
+      return 1
+    }
+    flags.set(key.slice(2), value)
+  }
+  const status = flags.get('status')
+  if (status !== undefined && !(SESSION_STATUSES as readonly string[]).includes(status)) {
+    console.error(`--status must be one of ${SESSION_STATUSES.join(', ')}`)
+    return 1
+  }
+  const id = args[1]
+  const previous = loadSessionState(id)
+  const cwd = flags.get('cwd') ?? process.cwd()
+  const next = nextSessionRecord(
+    previous,
+    {
+      id,
+      status: status as SessionStatus | undefined,
+      title: flags.get('title'),
+      model: flags.get('model'),
+      repo: flags.get('repo'),
+      cwd: flags.get('cwd'),
+      taskId: flags.get('task'),
+      parentSessionId: flags.get('parent'),
+    },
+    { now: localIsoString(new Date()), cwd, repo: previous ? null : detectRepo(cwd) },
+  )
+  saveSessionState(next)
+  console.log(JSON.stringify({ url, ...sessionEdit(previous, next) }, null, 2))
+  return 0
+}
+
 function cmdSubscriptions(args: string[]): number {
   const asJson = args.includes('--json')
   const provider = args.find((a) => !a.startsWith('-'))
@@ -269,6 +332,8 @@ export async function run(argv: string[]): Promise<number> {
         return cmdTransport(rest)
       case 'subscriptions':
         return cmdSubscriptions(rest)
+      case 'dashboard':
+        return cmdDashboard(rest)
       case 'doctor':
         return cmdDoctor()
       case 'poteto-mode':

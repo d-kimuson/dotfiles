@@ -24,6 +24,7 @@ export interface RawModelsConfig {
 export interface ProvidersLocalConfig {
   transport?: string
   providers?: string[]
+  dashboard?: { url?: string }
 }
 
 export interface ResolvedModelEntry {
@@ -147,7 +148,7 @@ export function resolveExistingModelsConfigPath(opts: LoadModelsOptions = {}): s
   return null
 }
 
-function loadProvidersLocal(opts: LoadModelsOptions): {
+export function loadProvidersLocal(opts: LoadModelsOptions): {
   config: ProvidersLocalConfig | null
   path: string | null
 } {
