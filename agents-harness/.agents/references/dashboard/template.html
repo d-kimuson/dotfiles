@@ -1,0 +1,926 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>パーソナルダッシュボード</title>
+<style>
+  html,
+  body {
+    height: 100%;
+    margin: 0;
+  }
+  dpk-app {
+    display: block;
+    height: 100%;
+  }
+  body > :not(:defined) {
+    visibility: hidden;
+    animation: dpk-reveal 0s 2s forwards;
+  }
+  @keyframes dpk-reveal {
+    to {
+      visibility: visible;
+    }
+  }
+
+  /* ---- 共通 ---- */
+  .pd-muted {
+    margin: 0;
+    color: var(--dpk-ink-faint);
+    font-size: var(--dpk-text-sm);
+  }
+  .pd-link {
+    border: 0;
+    padding: 0;
+    background: none;
+    color: var(--dpk-accent);
+    font: inherit;
+    font-size: var(--dpk-text-sm);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .pd-link:hover {
+    text-decoration: underline;
+  }
+  .pd-mono {
+    font-family: var(--dpk-mono);
+    font-size: var(--dpk-text-xs);
+  }
+
+  /* セッションの状態のバッジ */
+  .pd-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-width: 52px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: var(--dpk-text-xs);
+    line-height: 1.5;
+    white-space: nowrap;
+    background: var(--dpk-paper-inset);
+    color: var(--dpk-ink-soft);
+  }
+  .pd-badge::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .pd-badge[data-status="active"] {
+    background: var(--dpk-blue-soft);
+    color: var(--dpk-blue);
+  }
+  .pd-badge[data-status="active"]::before {
+    animation: pd-pulse 1.6s ease-in-out infinite;
+  }
+  .pd-badge[data-status="waiting"] {
+    background: var(--dpk-amber-soft);
+    color: var(--dpk-amber);
+  }
+  @keyframes pd-pulse {
+    50% {
+      opacity: 0.3;
+    }
+  }
+
+  /* ---- セッションのページ ---- */
+  #sessions {
+    padding-right: 56px; /* kit のフローティングメニューと重ねない */
+  }
+  .pd-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin: 0 0 20px;
+    font-size: var(--dpk-text-sm);
+    color: var(--dpk-ink-soft);
+  }
+  .pd-toolbar label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    cursor: pointer;
+  }
+  .pd-group {
+    margin: 0 0 16px;
+    border: 1px solid var(--dpk-rule);
+    border-radius: var(--dpk-radius-lg);
+    background: var(--dpk-paper-raised);
+    overflow: hidden;
+  }
+  .pd-group-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--dpk-rule);
+  }
+  .pd-group-title {
+    flex: 1;
+    min-width: 0;
+    font-weight: 600;
+    color: var(--dpk-ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pd-key {
+    font-family: var(--dpk-mono);
+    font-size: var(--dpk-text-xs);
+    color: var(--dpk-ink-faint);
+  }
+  .pd-column {
+    font-size: var(--dpk-text-xs);
+    color: var(--dpk-ink-faint);
+    white-space: nowrap;
+  }
+
+  /* セッションの木。行を平らに並べ、深さに応じた罫線で親子を示す */
+  .pd-tree {
+    list-style: none;
+    margin: 0;
+    padding: 4px 0;
+  }
+  .pd-row {
+    --indent: 22px;
+    position: relative;
+  }
+  .pd-row > details > summary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0 12px;
+    padding: 8px 16px 8px calc(16px + var(--depth) * var(--indent));
+    cursor: pointer;
+    list-style: none;
+  }
+  .pd-row > details > summary::-webkit-details-marker {
+    display: none;
+  }
+  .pd-row > details > summary:hover,
+  .pd-row > details[open] > summary {
+    background: var(--dpk-paper-inset);
+  }
+  .pd-guide {
+    position: absolute;
+    top: 0;
+    width: 1px;
+    height: 100%;
+    background: var(--dpk-rule-strong);
+  }
+  .pd-elbow {
+    position: absolute;
+    top: 0;
+    width: 10px;
+    height: 22px;
+    border-left: 1px solid var(--dpk-rule-strong);
+    border-bottom: 1px solid var(--dpk-rule-strong);
+    border-bottom-left-radius: 6px;
+  }
+  .pd-text {
+    min-width: 0;
+  }
+  .pd-title {
+    display: block;
+    color: var(--dpk-ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pd-row[data-status="done"] .pd-title {
+    color: var(--dpk-ink-soft);
+  }
+  .pd-meta {
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+    margin-top: 2px;
+    font-size: var(--dpk-text-xs);
+    color: var(--dpk-ink-faint);
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .pd-runtime {
+    flex: none;
+    padding: 0 6px;
+    border: 1px solid var(--dpk-rule);
+    border-radius: var(--dpk-radius-xs);
+    font-family: var(--dpk-mono);
+  }
+  .pd-cwd {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pd-when {
+    font-size: var(--dpk-text-xs);
+    color: var(--dpk-ink-faint);
+    white-space: nowrap;
+  }
+  .pd-detail {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 4px 16px;
+    margin: 0;
+    padding: 8px 16px 12px calc(16px + var(--depth) * var(--indent) + 64px);
+    font-size: var(--dpk-text-sm);
+    background: var(--dpk-paper-inset);
+  }
+  .pd-detail dt {
+    color: var(--dpk-ink-faint);
+  }
+  .pd-detail dd {
+    margin: 0;
+    color: var(--dpk-ink-soft);
+    overflow-wrap: anywhere;
+  }
+  .pd-flash > details > summary {
+    animation: pd-flash 1.6s var(--dpk-ease);
+  }
+  @keyframes pd-flash {
+    from {
+      background: var(--dpk-accent-soft);
+    }
+  }
+
+  /* ---- タスクのパネル ---- */
+  .pd-panel-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 8px;
+    font-size: var(--dpk-text-sm);
+    color: var(--dpk-ink-soft);
+  }
+  .pd-panel .pd-tree {
+    margin: 0 -16px;
+  }
+  .pd-panel .pd-row {
+    --indent: 16px;
+  }
+  .pd-panel .pd-badge {
+    min-width: 0;
+    padding: 2px 6px;
+  }
+  .pd-panel .pd-detail {
+    padding-left: calc(16px + var(--depth) * var(--indent) + 20px);
+  }
+  .pd-log {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .pd-log li {
+    padding: 8px 0;
+    border-top: 1px solid var(--dpk-rule);
+    font-size: var(--dpk-text-sm);
+    color: var(--dpk-ink);
+  }
+  .pd-log li:first-child {
+    border-top: 0;
+  }
+</style>
+</head>
+<body>
+<dpk-app lang="ja" storage-key="personal-dashboard" page-nav="sidebar">
+  <script type="application/json">{ "title": "パーソナルダッシュボード" }</script>
+
+  <dpk-page name="tasks" label="タスク" id="tasks-page">
+    <dpk-board-kanban id="tasks" heading="タスク"></dpk-board-kanban>
+    <dpk-panel-section slot="panel" name="task-sessions" label="セッション" id="task-sessions"></dpk-panel-section>
+    <dpk-panel-section slot="panel" name="task-log" label="記録" id="task-log"></dpk-panel-section>
+  </dpk-page>
+
+  <dpk-page name="sessions" label="セッション">
+    <dpk-view-plain>
+      <script type="application/json">{ "title": "セッション" }</script>
+      <div slot="main" id="sessions"></div>
+    </dpk-view-plain>
+  </dpk-page>
+</dpk-app>
+
+<!--
+  ダッシュボードのデータはこの 1 か所だけに置く。ホストに上げるときは、この要素の中身だけを差し替える。
+  data-src="<url>" を付けると、中身の代わりに外部の JSON を読む (データを別ファイルに分けられるホスト向け)。
+  タスクとセッションの対応は sessions[].taskId と sessions[].parentSessionId だけが持つ。
+  カードの担当 (要確認・エージェント・自分) は保存せず、列とセッションの状態から導く。
+  以下はテンプレート確認用のダミーデータである。
+-->
+<script type="application/json" id="dashboard-data">
+{
+  "version": 1,
+  "updatedAt": "2026-12-08T09:30:00+09:00",
+  "tasks": [
+    {
+      "id": "ah-dashboard",
+      "number": 1,
+      "title": "パーソナルダッシュボードを作り直す",
+      "description": "セッションの登録とタスクの Kanban を 1 つのページにまとめる。",
+      "column": "doing",
+      "today": false,
+      "tags": ["dotfiles"],
+      "start": null,
+      "due": "2026-12-12",
+      "links": [{ "url": "https://github.com/example/dotfiles/pull/42", "label": "PR #42" }],
+      "log": [
+        { "at": "2026-12-08 08:10", "author": "claude-code", "text": "テンプレートの構成を決めた" },
+        { "at": "2026-12-08 09:20", "author": "本人", "text": "dev-process-kit の最新版を使う" }
+      ]
+    },
+    {
+      "id": "orca-transport",
+      "number": 2,
+      "title": "orca transport のコマンド例を整える",
+      "description": "",
+      "column": "done",
+      "today": false,
+      "tags": ["dotfiles"],
+      "start": null,
+      "due": null,
+      "links": [],
+      "log": [{ "at": "2026-12-07 22:00", "author": "claude-code", "text": "3 パターンを pi で検証して完了" }]
+    },
+    {
+      "id": "readme-cleanup",
+      "number": 3,
+      "title": "generic-env の README を整理する",
+      "description": "ユーザースコープの説明を抽象化する。",
+      "column": "human",
+      "today": false,
+      "tags": ["generic-env"],
+      "start": null,
+      "due": null,
+      "links": [],
+      "log": [{ "at": "2026-12-08 07:40", "author": "pi", "text": "書き直しを終えた。レビュー待ち" }]
+    },
+    {
+      "id": "tax-receipts",
+      "number": 4,
+      "title": "11 月分の領収書を整理する",
+      "description": "",
+      "column": "doing",
+      "today": false,
+      "tags": ["事務"],
+      "start": null,
+      "due": "2026-12-10",
+      "links": [],
+      "log": []
+    },
+    {
+      "id": "local-llm-bench",
+      "number": 5,
+      "title": "ローカル LLM の新しいモデルを計測する",
+      "description": "",
+      "column": "todo",
+      "today": true,
+      "tags": ["local-llm"],
+      "start": null,
+      "due": null,
+      "links": [],
+      "log": []
+    },
+    {
+      "id": "zsh-review",
+      "number": 6,
+      "title": "zsh の起動時間を見直す",
+      "description": "",
+      "column": "todo",
+      "today": false,
+      "tags": ["dotfiles"],
+      "start": "2026-12-15",
+      "due": null,
+      "links": [],
+      "log": []
+    },
+    {
+      "id": "gpu-choice",
+      "number": 7,
+      "title": "ローカル LLM 用の GPU を選ぶ",
+      "description": "候補は 2 つまで絞った。予算を決めるまで進めない。",
+      "column": "human",
+      "today": false,
+      "tags": ["local-llm"],
+      "start": null,
+      "due": null,
+      "links": [],
+      "log": []
+    },
+    {
+      "id": "old-task",
+      "number": 8,
+      "title": "アーカイブ済みのタスク",
+      "description": "",
+      "column": "archived",
+      "today": false,
+      "tags": [],
+      "start": null,
+      "due": null,
+      "links": [],
+      "log": []
+    }
+  ],
+  "sessions": [
+    {
+      "id": "claude-code:700c0245-7385-4fdd-8606-bbecb96c18b1",
+      "runtime": "claude-code",
+      "model": "claude-opus-5-5",
+      "repo": "d-kimuson/dotfiles",
+      "cwd": "~/.local/share/chezmoi",
+      "title": "ダッシュボードのテンプレートを作る",
+      "status": "active",
+      "taskId": "ah-dashboard",
+      "parentSessionId": null,
+      "startedAt": "2026-12-08T06:57:00+09:00",
+      "updatedAt": "2026-12-08T09:30:00+09:00"
+    },
+    {
+      "id": "pi:2f6d1c80",
+      "runtime": "pi",
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "repo": "d-kimuson/dotfiles",
+      "cwd": "~/.local/share/chezmoi",
+      "title": "kit の Kanban の data プロパティを調べる",
+      "status": "done",
+      "taskId": "ah-dashboard",
+      "parentSessionId": "claude-code:700c0245-7385-4fdd-8606-bbecb96c18b1",
+      "startedAt": "2026-12-08T08:00:00+09:00",
+      "updatedAt": "2026-12-08T08:20:00+09:00"
+    },
+    {
+      "id": "codex:019a7e3b",
+      "runtime": "codex",
+      "model": "gpt-5.5-codex",
+      "repo": "d-kimuson/dotfiles",
+      "cwd": "~/repos/dotfiles/review-dashboard",
+      "title": "ダッシュボードの差分をレビューする",
+      "status": "active",
+      "taskId": "ah-dashboard",
+      "parentSessionId": "claude-code:700c0245-7385-4fdd-8606-bbecb96c18b1",
+      "startedAt": "2026-12-08T09:10:00+09:00",
+      "updatedAt": "2026-12-08T09:25:00+09:00"
+    },
+    {
+      "id": "pi:3b90e7d1",
+      "runtime": "pi",
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "repo": "d-kimuson/dotfiles",
+      "cwd": "~/repos/dotfiles/review-dashboard",
+      "title": "レビュー指摘の再現手順を確かめる",
+      "status": "active",
+      "taskId": "ah-dashboard",
+      "parentSessionId": "codex:019a7e3b",
+      "startedAt": "2026-12-08T09:20:00+09:00",
+      "updatedAt": "2026-12-08T09:28:00+09:00"
+    },
+    {
+      "id": "pi:8c41aa02",
+      "runtime": "pi",
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "repo": "d-kimuson/claude-code-generic-env",
+      "cwd": "~/repos/claude-code-generic-env/readme-abstract-user-scope",
+      "title": "README のユーザースコープの節を書き直す",
+      "status": "waiting",
+      "taskId": "readme-cleanup",
+      "parentSessionId": null,
+      "startedAt": "2026-12-08T07:00:00+09:00",
+      "updatedAt": "2026-12-08T07:40:00+09:00"
+    },
+    {
+      "id": "claude-code:session_01HqWeb",
+      "runtime": "claude-code",
+      "model": "claude-sonnet-5-5",
+      "repo": "d-kimuson/dotfiles",
+      "cwd": "/workspace/dotfiles",
+      "title": "orca transport の手順を検証する",
+      "status": "done",
+      "taskId": "orca-transport",
+      "parentSessionId": null,
+      "startedAt": "2026-12-07T20:00:00+09:00",
+      "updatedAt": "2026-12-07T22:00:00+09:00"
+    },
+    {
+      "id": "claude-code:5b2e9f10",
+      "runtime": "claude-code",
+      "model": "claude-haiku-5-5",
+      "repo": null,
+      "cwd": "~",
+      "title": "zsh の補完が遅い原因を調べる",
+      "status": "active",
+      "taskId": null,
+      "parentSessionId": null,
+      "startedAt": "2026-12-08T09:00:00+09:00",
+      "updatedAt": "2026-12-08T09:28:00+09:00"
+    }
+  ]
+}
+</script>
+
+<script type="module">
+  // データ (#dashboard-data) から、Kanban の base data と、セッションの一覧・パネルの表示を作る。
+  // Kanban の変換規則は ah の dashboard コマンドと同じであること (カード id = task.id、担当と予約タグの導き方)。
+  const COLUMNS = [
+    { id: "todo", label: "Todo", color: "gray" },
+    { id: "doing", label: "進行中", color: "blue" },
+    { id: "human", label: "人間待ち", color: "amber", description: "本人の判断・確認・作業がないと進まないもの" },
+    { id: "done", label: "Done", color: "green", done: true },
+  ];
+  // カードの担当は「次に誰が動くか」を示す。保存せず、列とセッションの状態から導く。
+  const MEMBERS = [
+    { id: "review", name: "要確認", tone: "amber" },
+    { id: "agent", name: "エージェント", tone: "blue" },
+    { id: "me", name: "自分", tone: "violet" },
+  ];
+  const STATUS = {
+    active: { label: "進行中", order: 0 },
+    waiting: { label: "待ち", order: 1 },
+    done: { label: "完了", order: 2 },
+  };
+
+  async function loadData() {
+    const el = document.getElementById("dashboard-data");
+    const src = el.dataset.src;
+    if (src) {
+      const res = await fetch(src);
+      return res.json();
+    }
+    return JSON.parse(el.textContent);
+  }
+
+  // ---- 表示用の小さな関数 ----
+
+  function h(tag, attrs = {}, ...children) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v === null || v === undefined || v === false) continue;
+      if (k === "class") el.className = v;
+      else if (k === "style") el.style.cssText = v;
+      else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v === true ? "" : v);
+    }
+    for (const c of children.flat()) {
+      if (c === null || c === undefined || c === false) continue;
+      el.append(c instanceof Node ? c : String(c));
+    }
+    return el;
+  }
+
+  const shortDate = (ymd) => ymd.slice(5).replace("-", "/").replace(/^0/, "");
+  const dateTime = (iso) => {
+    const d = new Date(iso);
+    return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  };
+  function ago(iso) {
+    const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+    if (min < 1) return "たった今";
+    if (min < 60) return `${min} 分前`;
+    if (min < 60 * 24) return `${Math.floor(min / 60)} 時間前`;
+    if (min < 60 * 24 * 7) return `${Math.floor(min / 60 / 24)} 日前`;
+    return dateTime(iso);
+  }
+  const domId = (sessionId) => `session-${sessionId.replace(/[^A-Za-z0-9_-]/g, "-")}`;
+  const badge = (status) => h("span", { class: "pd-badge", "data-status": status }, STATUS[status].label);
+
+  // ---- データの索引 ----
+
+  function index(data) {
+    const tasks = new Map(data.tasks.map((t) => [t.id, t]));
+    const sessions = new Map(data.sessions.map((s) => [s.id, s]));
+    const byTask = new Map();
+    for (const s of data.sessions) {
+      const key = s.taskId && tasks.has(s.taskId) ? s.taskId : null;
+      if (!byTask.has(key)) byTask.set(key, []);
+      byTask.get(key).push(s);
+    }
+    return { tasks, sessions, byTask };
+  }
+
+  const bySessionOrder = (a, b) =>
+    STATUS[a.status].order - STATUS[b.status].order || b.updatedAt.localeCompare(a.updatedAt);
+
+  // 担当: 待ちのセッションがあれば要確認、動いているセッションがあればエージェント、
+  // どちらもなく進行中か人間待ちなら自分。Todo と Done は担当なし。
+  function ownerOf(task, idx) {
+    if (task.column === "todo" || task.column === "done") return null;
+    const list = idx.byTask.get(task.id) ?? [];
+    if (list.some((s) => s.status === "waiting")) return "review";
+    if (list.some((s) => s.status === "active")) return "agent";
+    return "me";
+  }
+
+  // ---- Kanban ----
+
+  function toKanban(data, idx) {
+    const columns = COLUMNS.map((c) => ({ ...c, cards: [] }));
+    const byId = new Map(columns.map((c) => [c.id, c]));
+    // Todo は「今日やる」を上に寄せる。データの並びは、それぞれの中の優先順として保つ。
+    const ordered = [...data.tasks].sort((a, b) => Number(b.today) - Number(a.today));
+    for (const task of ordered) {
+      const column = byId.get(task.column);
+      if (!column) continue; // archived は Kanban に出さない
+      const tags = [...task.tags];
+      if (task.column === "todo" && task.today) tags.unshift("今日やる");
+      if (task.due) tags.push(`期日 ${shortDate(task.due)}`);
+      if (task.start) tags.push(`着手可能 ${shortDate(task.start)}`);
+      const card = { id: task.id, number: task.number, title: task.title, tags };
+      const owner = ownerOf(task, idx);
+      if (owner) card.assigneeId = owner;
+      if (task.description) card.description = task.description;
+      if (task.links.length > 0) card.links = task.links;
+      column.cards.push(card);
+    }
+    return { members: MEMBERS, columns };
+  }
+
+  // kit は最初の JSON 子要素を base data として読むので、kit を読み込む前に差し込む。
+  function setBaseData(element, value) {
+    const script = document.createElement("script");
+    script.type = "application/json";
+    script.textContent = JSON.stringify(value).replace(/<\/script/gi, "<\\/script");
+    element.prepend(script);
+  }
+
+  // ---- セッションの木 ----
+
+  // 同じ集合の中で親子を木にし、表示順に平らにする。親が集合の外にいるセッションは根に置く。
+  // rails[i] は、深さ i+1 の祖先の後ろに兄弟が続くか (縦の罫線を引き続けるか) を表す。
+  function flatten(list) {
+    const ids = new Set(list.map((s) => s.id));
+    const children = new Map();
+    const roots = [];
+    for (const s of [...list].sort(bySessionOrder)) {
+      if (s.parentSessionId && ids.has(s.parentSessionId)) {
+        if (!children.has(s.parentSessionId)) children.set(s.parentSessionId, []);
+        children.get(s.parentSessionId).push(s);
+      } else {
+        roots.push(s);
+      }
+    }
+    const rows = [];
+    const walk = (items, depth, rails) =>
+      items.forEach((s, i) => {
+        const last = i === items.length - 1;
+        rows.push({ session: s, depth, rails, last });
+        walk(children.get(s.id) ?? [], depth + 1, depth === 0 ? [] : [...rails, !last]);
+      });
+    walk(roots, 0, []);
+    return rows;
+  }
+
+  // inPanel: タスクのパネルに出す木。一覧のページへ移るリンクを付け、要素 id は付けない。
+  function sessionTree(list, idx, { inPanel }) {
+    return h(
+      "ul",
+      { class: "pd-tree" },
+      flatten(list).map((row) => sessionRow(row, idx, { inPanel })),
+    );
+  }
+
+  function sessionRow({ session: s, depth, rails, last }, idx, { inPanel }) {
+    const parent = s.parentSessionId ? idx.sessions.get(s.parentSessionId) : null;
+    // 深さ d の行の罫線は、深さ d-1 の行のバッジの左端付近に引く
+    const x = (d) => `calc(16px + ${d - 1} * var(--indent) + 10px)`;
+    const lines = [];
+    rails.forEach((on, i) => {
+      if (on) lines.push(h("span", { class: "pd-guide", style: `left:${x(i + 1)}` }));
+    });
+    if (depth > 0) {
+      lines.push(h("span", { class: "pd-elbow", style: `left:${x(depth)}` }));
+      if (!last) lines.push(h("span", { class: "pd-guide", style: `left:${x(depth)}` }));
+    }
+
+    const detail = h(
+      "dl",
+      { class: "pd-detail" },
+      s.parentSessionId && h("dt", {}, "親"),
+      s.parentSessionId &&
+        h(
+          "dd",
+          {},
+          parent
+            ? h("button", { class: "pd-link", onclick: () => openSession(parent.id) }, parent.title)
+            : h("span", { class: "pd-mono" }, s.parentSessionId),
+        ),
+      h("dt", {}, "モデル"),
+      h("dd", {}, s.model),
+      h("dt", {}, "リポジトリ"),
+      h("dd", {}, s.repo ?? "なし"),
+      h("dt", {}, "cwd"),
+      h("dd", { class: "pd-mono" }, s.cwd),
+      h("dt", {}, "期間"),
+      h("dd", {}, `${dateTime(s.startedAt)} 〜 ${dateTime(s.updatedAt)}`),
+      h("dt", {}, "ID"),
+      h("dd", { class: "pd-mono" }, s.id),
+      inPanel && h("dt", {}, ""),
+      inPanel && h("dd", {}, h("button", { class: "pd-link", onclick: () => openSession(s.id) }, "セッションの一覧で見る")),
+    );
+
+    return h(
+      "li",
+      {
+        class: "pd-row",
+        id: inPanel ? null : domId(s.id),
+        "data-status": s.status,
+        style: `--depth:${depth}`,
+      },
+      lines,
+      h(
+        "details",
+        {},
+        h(
+          "summary",
+          {},
+          badge(s.status),
+          h(
+            "span",
+            { class: "pd-text" },
+            h("span", { class: "pd-title" }, s.title),
+            h(
+              "span",
+              { class: "pd-meta" },
+              h("span", { class: "pd-runtime" }, s.runtime),
+              !inPanel && h("span", { class: "pd-cwd" }, s.cwd),
+            ),
+          ),
+          h("span", { class: "pd-when" }, ago(s.updatedAt)),
+        ),
+        detail,
+      ),
+    );
+  }
+
+  // ---- セッションのページ ----
+
+  let showDone = false;
+
+  function renderSessionsPage(data, idx) {
+    const root = document.getElementById("sessions");
+    const visible = (list) => (showDone ? list : list.filter((s) => s.status !== "done"));
+    const count = (status) => data.sessions.filter((s) => s.status === status).length;
+
+    const groups = [...idx.byTask.entries()]
+      .map(([taskId, list]) => ({ task: taskId ? idx.tasks.get(taskId) : null, list: visible(list) }))
+      .filter((g) => g.list.length > 0)
+      .sort((a, b) => {
+        if (!a.task !== !b.task) return a.task ? -1 : 1; // タスクなしは最後
+        const top = (g) => [...g.list].sort(bySessionOrder)[0];
+        return bySessionOrder(top(a), top(b));
+      });
+
+    const toolbar = h(
+      "div",
+      { class: "pd-toolbar" },
+      ...["active", "waiting", "done"].map((st) => h("span", {}, badge(st), ` ${count(st)}`)),
+      h(
+        "label",
+        {},
+        h("input", {
+          type: "checkbox",
+          checked: showDone,
+          onchange: (e) => {
+            showDone = e.target.checked;
+            renderSessionsPage(data, idx);
+          },
+        }),
+        "完了したセッションも表示",
+      ),
+    );
+
+    const sections = groups.map(({ task, list }) => {
+      const column = task ? COLUMNS.find((c) => c.id === task.column) : null;
+      const head = task
+        ? h(
+            "div",
+            { class: "pd-group-head" },
+            h("span", { class: "pd-key" }, `TASK-${task.number}`),
+            h("span", { class: "pd-group-title" }, task.title),
+            h("span", { class: "pd-column" }, column ? column.label : "アーカイブ"),
+            column && h("button", { class: "pd-link", onclick: () => openTask(task.id) }, "ボードで開く"),
+          )
+        : h("div", { class: "pd-group-head" }, h("span", { class: "pd-group-title" }, "タスクに紐付かないセッション"));
+      return h("section", { class: "pd-group" }, head, sessionTree(list, idx, { inPanel: false }));
+    });
+
+    root.replaceChildren(
+      toolbar,
+      ...(sections.length > 0 ? sections : [h("p", { class: "pd-muted" }, "表示するセッションはない。")]),
+    );
+  }
+
+  // ---- タスクのパネル ----
+
+  function renderTaskPanel(data, idx, taskId) {
+    const sessionsEl = document.getElementById("task-sessions");
+    const logEl = document.getElementById("task-log");
+    const task = taskId ? idx.tasks.get(taskId) : null;
+    if (!task) {
+      sessionsEl.removeAttribute("badge");
+      logEl.removeAttribute("badge");
+      sessionsEl.replaceChildren(h("p", { class: "pd-muted" }, "カードを選ぶと、タスクに紐付くセッションを表示する。"));
+      logEl.replaceChildren(h("p", { class: "pd-muted" }, "カードを選ぶと、タスクの記録を表示する。"));
+      return;
+    }
+    const list = idx.byTask.get(task.id) ?? [];
+    const live = list.filter((s) => s.status !== "done").length;
+    if (live > 0) sessionsEl.setAttribute("badge", String(live));
+    else sessionsEl.removeAttribute("badge");
+    sessionsEl.replaceChildren(
+      h(
+        "div",
+        { class: "pd-panel" },
+        h("p", { class: "pd-panel-head" }, h("span", { class: "pd-key" }, `TASK-${task.number}`), `セッション ${list.length} 件`),
+        list.length > 0 ? sessionTree(list, idx, { inPanel: true }) : h("p", { class: "pd-muted" }, "紐付くセッションはない。"),
+      ),
+    );
+
+    if (task.log.length > 0) logEl.setAttribute("badge", String(task.log.length));
+    else logEl.removeAttribute("badge");
+    logEl.replaceChildren(
+      task.log.length > 0
+        ? h(
+            "ul",
+            { class: "pd-log" },
+            [...task.log].reverse().map((l) => h("li", {}, h("div", { class: "pd-muted" }, `${l.at} · ${l.author}`), l.text)),
+          )
+        : h("p", { class: "pd-muted" }, "記録はない。"),
+    );
+  }
+
+  // ---- ページ間の移動 ----
+
+  const board = document.getElementById("tasks");
+  const tasksPage = document.getElementById("tasks-page");
+  const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+
+  async function openTask(taskId) {
+    location.hash = "page=tasks";
+    await nextFrame();
+    board.select({ kind: "card", id: taskId });
+    tasksPage.openPanel("task-sessions");
+  }
+
+  async function openSession(sessionId) {
+    if (!showDone && idx.sessions.get(sessionId)?.status === "done") {
+      showDone = true;
+      renderSessionsPage(data, idx);
+    }
+    location.hash = "page=sessions";
+    await nextFrame();
+    const el = document.getElementById(domId(sessionId));
+    if (!el) return;
+    el.querySelector(":scope > details").open = true;
+    el.scrollIntoView({ block: "center", behavior: "smooth" });
+    el.classList.remove("pd-flash");
+    void el.offsetWidth;
+    el.classList.add("pd-flash");
+  }
+
+  // パネルが「セッション」か「記録」を開いている間は、別のカードを選んでもその節に留める。
+  let stickySection = null;
+  tasksPage.addEventListener("dpk-panel-change", (e) => {
+    const { section } = e.detail;
+    if (section === "task-sessions" || section === "task-log") stickySection = section;
+    else if (section !== "detail") stickySection = null;
+  });
+  board.addEventListener("dpk-diagram-select", async (e) => {
+    const sel = e.detail.selection;
+    renderTaskPanel(data, idx, sel && sel.kind === "card" ? sel.id : null);
+    if (sel && sel.kind === "card" && stickySection) {
+      const keep = stickySection;
+      await nextFrame();
+      tasksPage.openPanel(keep);
+    }
+  });
+
+  // ---- 起動 ----
+
+  const data = await loadData();
+  const idx = index(data);
+  setBaseData(board, toKanban(data, idx));
+  renderSessionsPage(data, idx);
+  renderTaskPanel(data, idx, null);
+  await import("https://cdn.jsdelivr.net/npm/dev-process-kit@0.5.2/dist/index.js");
+  await highlightReviewCards(board, data.tasks.filter((t) => ownerOf(t, idx) === "review").map((t) => t.id));
+
+  // 要確認のカードを、カード全体の色で目立たせる。kit 0.5.2 にはカードの色の指定がないため、
+  // Kanban の shadow root にスタイルシートを足す。kit の内部の class と data-card 属性に依存する。
+  async function highlightReviewCards(element, ids) {
+    if (ids.length === 0) return;
+    await customElements.whenDefined(element.localName);
+    await element.updateComplete;
+    const selector = ids.map((id) => `.kanban-card.kanban-card[data-card="${CSS.escape(id)}"]`).join(",");
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(`${selector} {
+      background: color-mix(in srgb, var(--dpk-amber) 24%, var(--dpk-paper-raised));
+      border-color: var(--dpk-amber);
+      box-shadow: 0 0 0 1px var(--dpk-amber);
+    }`);
+    element.shadowRoot.adoptedStyleSheets = [...element.shadowRoot.adoptedStyleSheets, sheet];
+  }
+</script>
+</body>
+</html>
