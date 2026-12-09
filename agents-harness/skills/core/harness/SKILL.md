@@ -1,6 +1,6 @@
 ---
 name: harness
-description: Agent 向けのプロンプト・AGENTS.md・SKILL.md・Playbook・Principle を書くとき、または修正するときに使う。
+description: Agent 向けのプロンプト・AGENTS.md・SKILL.md を書くとき、または修正するときに使う。
 model-invocable: true
 ---
 
@@ -28,7 +28,7 @@ model-invocable: true
 - 大量の出力・長いファイル・繰り返しの読み込み・並列委譲を伴うワークフローでは、大量の処理を SubAgent または独立したワークスペースの Agent (IndependentAgent) へ切り出し、メインスレッドには生のペイロードではなく要約だけを残すように設計する
 - フェーズの大きさを制御し、フェーズあたりの対象ファイル数やターン数に上限を設ける。実行機構自体の消費コストも織り込む
 
-## SKILL.md・PLAYBOOK.md・PRINCIPLE.md の書き方
+## SKILL.md の書き方
 
 - 入口のファイルには常に必要になる原則や指示だけを書き、個別に必要になる情報は `references/` に分離して最小限に保つ
 - 読み手向けの指示だけを書き、管理上必要な情報や背景は本文ではなく `README.md` に書く
@@ -36,13 +36,3 @@ model-invocable: true
 - トーンを対象のスコープに合わせる
 - 繰り返し遭遇する未文書化のワークフローがあれば、新しいスキルとして提案する
 
-### Principle
-
-- 小さく単一目的の行動原則として書く。何か・いつ適用するか・すること/しないことを短く書く
-- `description` は「〜のときに適用する」の形にする
-- 手順が主体のものは Principle ではなく Playbook にする
-
-### Playbook
-
-- 再現性と実績のある一連の手順やタスク進行パターンを Playbook として用意する
-- 常に必要な Principle だけを推奨する
