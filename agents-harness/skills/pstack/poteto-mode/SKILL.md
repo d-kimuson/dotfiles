@@ -21,7 +21,7 @@ command: true
 - Agent を起動するとき → `ah transport` の手順で起動する。ブリーフの 1 行目は「最初に `ah skills read pstack/poteto-mode` を読む」とする。子 Agent は poteto-mode を自動では読み込まないため、poteto-mode の規則はブリーフ経由でしか届かない。ブリーフの 2 行目以降は目的とタスクに絞る。子 Agent に Playbook を使わせる場合は、`ah poteto-mode use-playbook <playbook-name>` を実行する指示を加える。
 - 実行すれば決着がつく分岐 → 質問せず `prototype` Playbook で試作する。
 - コード → 先にデータ構造を決める。関数の境界をまたぐ変更 → **architect**。ファンアウト → **swarm**。案の比較 → **arena**。意見が割れる設計 → **interrogate**。
-- 文章（返答を含む） → **unslop**。ドキュメント、PR の説明、コミットメッセージ → **technical-writing**。
+- 文章（返答、ドキュメント、PR の説明、コミットメッセージ） → **core/writing**。
 - コミット前 → **deslop**。レビュー前 → **no-comments**。
 - 計測した数値 → **benchmark-checklist**。
 - PR の状態確認 → `babysit` Playbook。CI が通ったスタックのマージ → `shipping` Playbook。

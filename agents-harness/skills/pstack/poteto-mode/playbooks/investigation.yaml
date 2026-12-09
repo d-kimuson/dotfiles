@@ -1,7 +1,7 @@
 name: investigation
 description: "コードベースを読み取り専用で調査し、根拠付きの解説またはトレードオフ付きの推奨案を作成する"
 references:
-  - internal-skills/unslop
+  - skills/core/writing
 todos:
   - type: plain
     content: |
@@ -17,7 +17,7 @@ todos:
       調査結果（Overview / Key Concepts / How It Works / Where Things Live / Gotchas）を作成する。選択肢間の意思決定リクエストの場合は、トレードオフ表を添えた推奨案を作成する。
   - type: plain
     content: |
-      応答に internal-skills/unslop を適用して推敲する。
+      応答を `core/writing` スキルに従って推敲する。
 prompt: |
   回答を所有し、計画・ルーティング・執筆を行う。
 
