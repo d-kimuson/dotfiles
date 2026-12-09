@@ -59,7 +59,7 @@ Always read every reference relevant to the task before making changes.
 | 変更をレビューする | `docs/guidelines/review/index.md` |
 | ドキュメントを書く | `docs/guidelines/writing/index.md` と文書タイプ別のガイド |
 | AGENTS.md、ガイドライン、skills、prompts を変更する | `docs/guidelines/harness.md` |
-| グローバルのハーネス (`agents-harness/`、`~/.agents`) の memory・skills・prompts・playbooks などを変更する | `agents-harness/README.md` と `agents-harness/skills/core/harness/SKILL.md` |
+| グローバルのハーネス (`agents-harness/`、`~/.agents`) の memory・skills・prompts・playbooks などを変更する | `agents-harness/README.md` と `agents-harness/skills/legacy/legacy-harness/guidelines/harness.md` |
 | コードを書く・変更する | `docs/guidelines/coding/index.md` |
 | テストの種類や範囲を決める、失敗したテストを再現する | `docs/guidelines/quality-assurance/index.md` |
 | `internal/` の依存を追加・更新する | `docs/guidelines/local-dev.md` |

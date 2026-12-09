@@ -19,6 +19,6 @@ description: 過去のセッションログを振り返り、ハーネスへの�
 
 3. Gap Report を dev-process-kit のページ (plain view) にして本人に渡す。1 項目は「起きたこと」「根拠の発言とログのパス」「提案」の 3 点。期待値 Gap の提案は User Scope Harness (`~/.agents` の実体) のどのファイルをどう変えるか、スキル不足の提案は学ぶトピック。項目ごとに grill の問い (採用 / 不採用) を付ける。
 4. 採用された項目を反映する。
-   - 期待値 Gap: `ah skills read core/harness` のスキルに従って User Scope Harness を直す。
+   - 期待値 Gap: `~/.agents/skills/legacy-harness/guidelines/harness.md` に従って User Scope Harness を直す。
    - スキル不足: 採用されたトピックごとに、根拠の発言とログのパスを添えて `/legacy-harness learn-it <トピック>` で学べることを本人に伝える。本人が今学ぶと答えたら、`learn-it` Playbook でそのトピックの学習を始める。
 5. `node ~/.agents/skills/legacy-harness/playbooks/retro/scripts/sessions.ts --mark` で今回の実行を記録する。

@@ -33,7 +33,7 @@ Skills は Agent が自発的に利用する知識・能力に限る。ユーザ
 
 Prompts は 1 ファイルなので、手順書・スクリプト・テンプレートなどの資料は `.agents/deps/<name>/` に分ける。本体の冒頭で資料のディレクトリを示し、本体と資料の中のパスはそこからの相対パスで書く。本体は symlink を通して読まれるため、本体の位置からの相対パスは使わない。
 
-全マシンに配るグローバルの skills は `agents-harness/skills/<group>/<name>/` に置き、`agents-harness/skills/core/harness/SKILL.md` に従う。旧ハーネスの指示・Playbook・prompts は `legacy-harness` skill (`agents-harness/skills/legacy/legacy-harness/`) にまとめる (`docs/coding-agents.md`)。
+全マシンに配るグローバルの skills は `agents-harness/skills/<group>/<name>/` に置く。旧ハーネスの指示・Playbook・prompts は `legacy-harness` skill (`agents-harness/skills/legacy/legacy-harness/`) にまとめ、`agents-harness/skills/legacy/legacy-harness/guidelines/harness.md` に従う (`docs/coding-agents.md`)。
 
 ## 更新
 
