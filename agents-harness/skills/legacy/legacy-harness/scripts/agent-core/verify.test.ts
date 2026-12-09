@@ -14,8 +14,7 @@ test('正しい構造なら ok', () => {
     const report = verifyHarness(fixture.root)
 
     assert.equal(report.ok, true)
-    // playbook と principle に、必須の models.json を加えた数
-    assert.equal(report.checked, 3)
+    assert.equal(report.checked, 2)
     assert.equal(report.errorCount, 0)
     assert.equal(report.warningCount, 0)
   } finally {
@@ -116,8 +115,7 @@ test('playbooks/principles ディレクトリがない場合は warning のみ',
     const report = verifyHarness(fixture.root)
 
     assert.equal(report.ok, true)
-    // 数えるのは必須の models.json だけ
-    assert.equal(report.checked, 1)
+    assert.equal(report.checked, 0)
     assert.equal(report.warningCount, 2)
   } finally {
     fixture.cleanup()
@@ -162,193 +160,6 @@ test('prompt の末尾に $ARGUMENTS の区切りがなければ error', () => {
 
     assert.equal(report.ok, false)
     assert.deepEqual(flagged, ['inline', 'missing', 'not-last', 'twice'])
-  } finally {
-    fixture.cleanup()
-  }
-})
-
-const VALID_MODELS = JSON.stringify({
-  kinds: [{ name: 'worker', description: '実装担当', candidates: ['pi:opencode-go/b:high'] }],
-  efforts: { b: ['low', 'high'] },
-})
-
-test('models 設定が正しければ ok で、検証対象に数えられる', () => {
-  const fixture = createHarnessFixture([], [], { modelsConfig: VALID_MODELS })
-
-  try {
-    const report = verifyHarness(fixture.root)
-
-    assert.equal(report.errorCount, 0)
-    assert.deepEqual(report.issues.filter((issue) => issue.kind === 'models'), [])
-    assert.ok(report.entries.some((entry) => entry.kind === 'models' && entry.path === 'config/models.json'))
-  } finally {
-    fixture.cleanup()
-  }
-})
-
-test('models 設定がなければ error (必須)', () => {
-  const fixture = createHarnessFixture([], [], { modelsConfig: null })
-
-  try {
-    const report = verifyHarness(fixture.root)
-    const issue = report.issues.find((candidate) => candidate.kind === 'models')
-
-    assert.equal(report.ok, false)
-    assert.equal(issue?.severity, 'error')
-    assert.equal(issue?.code, 'missing-file')
-    assert.equal(issue?.file, 'config/models.json')
-    assert.deepEqual(
-      report.entries.find((entry) => entry.kind === 'models')?.files,
-      [{ fileName: 'config/models.json', exists: false }],
-    )
-  } finally {
-    fixture.cleanup()
-  }
-})
-
-test('provider が決まらない候補は error で、種類名と候補を示す', () => {
-  const fixture = createHarnessFixture([], [], {
-    modelsConfig: JSON.stringify({
-      kinds: [
-        { name: 'worker', description: '実装担当', candidates: ['claude-code:a:high', 'pi:zai/b:high'] },
-        { name: 'scout', description: '探索', candidates: ['codex:c:low'] },
-      ],
-      efforts: { a: ['high'], b: ['high'], c: ['low'] },
-    }),
-  })
-
-  try {
-    const report = verifyHarness(fixture.root)
-    const issues = report.issues.filter((issue) => issue.kind === 'models')
-
-    assert.equal(report.ok, false)
-    assert.deepEqual(
-      issues.map((issue) => issue.code),
-      ['unknown-candidate-provider', 'unknown-candidate-provider'],
-    )
-    assert.match(issues[0]?.message ?? '', /worker/)
-    assert.match(issues[0]?.message ?? '', /pi:zai\/b:high/)
-    assert.match(issues[1]?.message ?? '', /codex:c:low/)
-  } finally {
-    fixture.cleanup()
-  }
-})
-
-test('providers.json がなくても verify は通り、警告も出さない (ローカルファイルなので)', () => {
-  const fixture = createHarnessFixture([
-    { kind: 'playbook', name: 'sample' },
-    { kind: 'principle', name: 'sample-principle' },
-  ])
-
-  try {
-    const report = verifyHarness(fixture.root)
-
-    assert.equal(report.ok, true)
-    assert.equal(report.warningCount, 0)
-    assert.ok(!report.entries.some((entry) => entry.kind === 'providers'))
-  } finally {
-    fixture.cleanup()
-  }
-})
-
-test('providers.json があれば検証し、正しければ検証対象に数える', () => {
-  const fixture = createHarnessFixture([], [], { providersConfig: '{ "providers": ["claude-code", "openai-codex"] }' })
-
-  try {
-    const report = verifyHarness(fixture.root)
-
-    assert.equal(report.ok, true)
-    assert.ok(report.entries.some((entry) => entry.kind === 'providers' && entry.path === 'state/providers.json'))
-  } finally {
-    fixture.cleanup()
-  }
-})
-
-test('providers.json が不正なら error', () => {
-  const fixture = createHarnessFixture([], [], { providersConfig: '{ "providers": ["gemini", "openai-codex", "openai-codex"] }' })
-
-  try {
-    const report = verifyHarness(fixture.root)
-    const codes = report.issues.filter((issue) => issue.kind === 'providers').map((issue) => issue.code)
-
-    assert.equal(report.ok, false)
-    assert.deepEqual(codes.sort(), ['duplicate-provider', 'unknown-provider'])
-  } finally {
-    fixture.cleanup()
-  }
-})
-
-test('models 設定の候補の書式違反と空の候補リストは error', () => {
-  const fixture = createHarnessFixture([], [], {
-    modelsConfig: JSON.stringify({
-      kinds: [
-        { name: 'worker', description: '実装担当', candidates: ['pi:opencode-go/a:Ultra'] },
-        { name: 'scout', description: '探索', candidates: [] },
-      ],
-    }),
-  })
-
-  try {
-    const report = verifyHarness(fixture.root)
-    const codes = report.issues.filter((issue) => issue.kind === 'models').map((issue) => issue.code)
-
-    assert.equal(report.ok, false)
-    assert.deepEqual(codes.sort(), ['empty-candidates', 'invalid-candidate'])
-  } finally {
-    fixture.cleanup()
-  }
-})
-
-test('models 設定の effort がモデルの一覧にない値なら error', () => {
-  const fixture = createHarnessFixture([], [], {
-    modelsConfig: JSON.stringify({
-      kinds: [{ name: 'worker', description: '実装担当', candidates: ['pi:opencode-go/b:xhigh'] }],
-      efforts: { b: ['low', 'high'] },
-    }),
-  })
-
-  try {
-    const report = verifyHarness(fixture.root)
-    const issue = report.issues.find((candidate) => candidate.kind === 'models')
-
-    assert.equal(report.ok, false)
-    assert.equal(issue?.severity, 'error')
-    assert.equal(issue?.code, 'unsupported-effort')
-  } finally {
-    fixture.cleanup()
-  }
-})
-
-test('models 設定に effort の一覧がないモデルは warning で、verify は通る', () => {
-  const fixture = createHarnessFixture([], [], {
-    modelsConfig: JSON.stringify({
-      kinds: [{ name: 'worker', description: '実装担当', candidates: ['pi:opencode-go/b:high'] }],
-    }),
-  })
-
-  try {
-    const report = verifyHarness(fixture.root)
-    const issues = report.issues.filter((candidate) => candidate.kind === 'models')
-
-    assert.equal(report.ok, true)
-    assert.equal(report.errorCount, 0)
-    assert.deepEqual(
-      issues.map((issue) => [issue.severity, issue.code]),
-      [['warning', 'unknown-model-efforts']],
-    )
-  } finally {
-    fixture.cleanup()
-  }
-})
-
-test('models 設定が JSON として不正なら error', () => {
-  const fixture = createHarnessFixture([], [], { modelsConfig: '{' })
-
-  try {
-    const report = verifyHarness(fixture.root)
-
-    assert.equal(report.ok, false)
-    assert.ok(report.issues.some((issue) => issue.kind === 'models' && issue.code === 'invalid-json'))
   } finally {
     fixture.cleanup()
   }

@@ -262,7 +262,7 @@ test('verify は正常系で exit 0', async () => {
     const code = await run(['verify'], io)
 
     assert.equal(code, 0)
-    assert.match(io.outText(), /4 entries · 0 errors · 0 warnings/)
+    assert.match(io.outText(), /3 entries · 0 errors · 0 warnings/)
   } finally {
     fixture.cleanup()
   }
@@ -290,7 +290,7 @@ test('verify --json は機械可読な結果を出す', async () => {
 
     assert.equal(code, 0)
     assert.equal(parsed.ok, true)
-    assert.equal(parsed.checked, 4)
+    assert.equal(parsed.checked, 3)
   } finally {
     fixture.cleanup()
   }
@@ -499,32 +499,3 @@ test('principles は help に載る', async () => {
   assert.equal(code, 0)
   assert.match(io.outText(), /^\s+principles\s/m)
 })
-
-const MODELS_CONFIG = JSON.stringify({
-  kinds: [
-    {
-      name: 'worker',
-      description: '実装担当',
-      candidates: ['command-code:deepseek-v4.1-flash:high', 'pi:opencode-go/deepseek-v4.1-flash:high'],
-    },
-    {
-      name: 'arbiter',
-      description: '重要な判断だけ',
-      conditions: ['条件 A', '条件 B'],
-      candidates: ['pi:openai-codex/gpt-6-astra:xhigh'],
-    },
-  ],
-  efforts: {
-    'deepseek-v4.1-flash': ['low', 'high', 'max'],
-    'gpt-6-astra': ['low', 'medium', 'high', 'xhigh', 'max'],
-  },
-})
-
-const ALL_PROVIDERS = JSON.stringify({ providers: ['claude-code', 'opencode-go', 'openai-codex', 'command-code'] })
-
-function createModelsFixture(
-  providersConfig: string | undefined = ALL_PROVIDERS,
-): ReturnType<typeof createHarnessFixture> {
-  return createHarnessFixture([], [], { modelsConfig: MODELS_CONFIG, providersConfig })
-}
-

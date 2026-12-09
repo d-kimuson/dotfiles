@@ -5,16 +5,13 @@ import type { ContentKind } from './content.ts'
 import { CONTENT_KINDS, CONTENT_SPECS, contentDir, entryDir, listEntryNames, loadEntry } from './content.ts'
 import type { Frontmatter } from './frontmatter.ts'
 import { hasFrontmatter, readString } from './frontmatter.ts'
-import type { ModelsIssue } from './models.ts'
-import { loadModelsConfig, MODELS_CONFIG_PATH } from './models.ts'
 import { legacyHarnessDir, isDirectory, isFile } from './paths.ts'
 import { readPrincipleRefs } from './principles.ts'
-import { loadProvidersConfig, PI_PROVIDER_PREFIXES, providerOfCandidate, PROVIDERS_CONFIG_PATH } from './providers.ts'
 
 export type VerifySeverity = 'error' | 'warning'
 
-/** 検証対象の種類。models と providers は設定ファイル 1 つ。prompts は playbook と違い 1 ファイル 1 エントリ。 */
-export type VerifyKind = ContentKind | 'prompt' | 'models' | 'providers'
+/** 検証対象の種類。prompts は playbook と違い 1 ファイル 1 エントリ。 */
+export type VerifyKind = ContentKind | 'prompt'
 
 export type VerifyIssue = {
   severity: VerifySeverity
@@ -88,11 +85,6 @@ export function verifyHarness(root: string): VerifyReport {
   }
 
   for (const report of verifyPrompts(root)) {
-    entries.push(report)
-    issues.push(...report.issues)
-  }
-
-  for (const report of [...verifyModels(root), ...verifyProviders(root)]) {
     entries.push(report)
     issues.push(...report.issues)
   }
@@ -222,60 +214,4 @@ function verifyPrompts(root: string): EntryReport[] {
       issues,
     }
   })
-}
-
-/**
- * モデル設定の書式と、候補の effort がモデルで使える値か、候補の provider が決まるかを検証する。
- * 設定ファイルは必須で、なければ error。
- */
-function verifyModels(root: string): EntryReport[] {
-  const loaded = loadModelsConfig(root)
-  const fileName = MODELS_CONFIG_PATH
-  const toIssue = (severity: VerifySeverity) => (issue: ModelsIssue): VerifyIssue => ({
-    severity,
-    kind: 'models',
-    entry: 'models',
-    file: fileName,
-    code: issue.code,
-    message: issue.message,
-  })
-  if (!loaded.exists) {
-    const missing = toIssue('error')({ code: 'missing-file', message: `${fileName} が存在しません` })
-    return [{ kind: 'models', name: 'models', path: fileName, files: [{ fileName, exists: false }], issues: [missing] }]
-  }
-
-  const unknownProviders: ModelsIssue[] = (loaded.config?.kinds ?? []).flatMap((kind) =>
-    kind.candidates
-      .filter((candidate) => providerOfCandidate(candidate) === null)
-      .map((candidate) => ({
-        code: 'unknown-candidate-provider',
-        message:
-          `${kind.name}: 候補 "${candidate.spec}" の provider が決まりません ` +
-          `(runtime は claude-code / command-code / antigravity / pi。pi の model は ${PI_PROVIDER_PREFIXES.map((prefix) => `${prefix}/`).join(' | ')} のいずれかで始める必要があります)`,
-      })),
-  )
-  const issues: VerifyIssue[] = [
-    ...loaded.issues.map(toIssue('error')),
-    ...unknownProviders.map(toIssue('error')),
-    ...loaded.warnings.map(toIssue('warning')),
-  ]
-  return [{ kind: 'models', name: 'models', path: fileName, files: [{ fileName, exists: true }], issues }]
-}
-
-/** state/providers.json の書式を検証する。マシン固有のローカルファイルなので、なくてもエラーにも警告にもしない。 */
-function verifyProviders(root: string): EntryReport[] {
-  const loaded = loadProvidersConfig(root)
-  if (!loaded.exists) {
-    return []
-  }
-  const fileName = PROVIDERS_CONFIG_PATH
-  const issues: VerifyIssue[] = loaded.issues.map((issue) => ({
-    severity: 'error',
-    kind: 'providers',
-    entry: 'providers',
-    file: fileName,
-    code: issue.code,
-    message: issue.message,
-  }))
-  return [{ kind: 'providers', name: 'providers', path: fileName, files: [{ fileName, exists: true }], issues }]
 }
