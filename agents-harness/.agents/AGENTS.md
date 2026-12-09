@@ -51,10 +51,7 @@
 - エージェントは他の成果物 (PRD、計画、ADR、issue、コミット、差分) にある内容を handoff ファイルへ複製せず、パスか URL で参照する
 - エージェントは handoff ファイルをユーザーの発言の引用を除いて英語で書き、API キー・パスワード・個人を特定できる情報を書かず、コミットしない
 
-## パーソナルダッシュボード
+## Personal Dashboard
 
-- エージェントはセッション開始時に `ah dashboard session --title <作業の題> [--task <タスクID>] [--parent <親セッションID>]` を実行し、パーソナルダッシュボードへ自分のセッションを登録する。親エージェントは SubAgent を起動するときに `ah session` の出力をブリーフで SubAgent に渡し、SubAgent として起動されたセッションは `--parent` に親のセッション ID を渡す
-- `ah dashboard session` はダッシュボード文書の `url` と置換前後の文字列 (`oldText`・`newText`) を含む JSON を出力する。エージェントは利用可能な MCP など `url` の文書を編集できる手段で文書中の `oldText` を `newText` に置き換え、`url` が未設定と出力された場合は登録を行わない
-- エージェントは人間の判断・確認を待つときに `--status waiting`、作業を再開したときに `--status active`、作業を終えたときに `--status done` を `ah dashboard session` に渡してダッシュボードを更新する
-- 文書中の `oldText` が一致せず置換に失敗した場合、エージェントはダッシュボード文書を読み直し、自分の ID を含む行を `newText` の行で置き換える
-- セッション開始時のダッシュボード登録に失敗しても、エージェントは本来の作業を止めない
+- エージェントはセッションの開始時・人間の判断を待つとき・再開時・終了時に `ah dashboard session --title <作業の題> --status <active|waiting|done>` を実行し、`ah dashboard session --help` の手順で Personal Dashboard の文書を更新する
+- 親エージェントは SubAgent を起動するときに `ah session` の出力をブリーフで SubAgent に渡し、SubAgent は `--parent` に親のセッション ID を渡す

@@ -248,7 +248,10 @@ function cmdTransport(args: string[]): number {
 
 const DASHBOARD_SESSION_USAGE = `Usage: ah dashboard session [<runtime>:<session-id>] [--title <title>] [--status active|waiting|done]
                             [--task <task-id>] [--parent <session-id>] [--model <model>] [--repo <owner/name>] [--cwd <path>]
-  <runtime>:<session-id> defaults to the current session (see \`ah session\`).`
+  <runtime>:<session-id> defaults to the current session (see \`ah session\`).
+  Records the session locally and prints the edit for the dashboard document; it does not edit the document.
+  Replace oldText with newText in the document at url (for example with an MCP tool). If oldText is not found,
+  re-read the document and replace the line containing the session id with the matching line of newText.`
 
 const HANDOFF_USAGE = `Usage: ah handoff new [<session-id>]
   <session-id> defaults to the current session (see \`ah session\`).`
