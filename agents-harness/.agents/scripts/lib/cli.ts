@@ -1,3 +1,4 @@
+import { readFileSync, writeFileSync } from 'node:fs'
 import { run as runLegacyHarness } from '../../../skills/legacy/legacy-harness/scripts/agent-core/cli.ts'
 import { deliverCommands } from './commands.ts'
 import { runDoctor } from './doctor.ts'
@@ -21,6 +22,7 @@ import {
 } from './skills.ts'
 import { formatSubscriptionsText, loadSubscriptions } from './subscriptions.ts'
 import {
+  applySessionToDocument,
   detectRepo,
   getDashboardUrl,
   loadSessionState,
@@ -46,7 +48,7 @@ Usage:
   ah dashboard
   ah session
   ah dashboard session [<runtime>:<session-id>] [--title <title>] [--status active|waiting|done]
-                         [--task <task-id>] [--parent <session-id>] [--model <model>] [--repo <owner/name>] [--cwd <path>]
+                         [--task <task-id>] [--parent <session-id>] [--model <model>] [--repo <owner/name>] [--cwd <path>] [--file <path>]
   ah handoff new [<session-id>]
   ah subscriptions [provider] [--json]
   ah doctor
@@ -247,11 +249,14 @@ function cmdTransport(args: string[]): number {
 }
 
 const DASHBOARD_SESSION_USAGE = `Usage: ah dashboard session [<runtime>:<session-id>] [--title <title>] [--status active|waiting|done]
-                            [--task <task-id>] [--parent <session-id>] [--model <model>] [--repo <owner/name>] [--cwd <path>]
+                            [--task <task-id>] [--parent <session-id>] [--model <model>] [--repo <owner/name>] [--cwd <path>] [--file <path>]
   <runtime>:<session-id> defaults to the current session (see \`ah session\`).
-  Records the session locally and prints the edit for the dashboard document; it does not edit the document.
-  Replace oldText with newText in the document at url (for example with an MCP tool). If oldText is not found,
-  re-read the document and replace the line containing the session id with the matching line of newText.`
+  Records the session locally and prints the url of the dashboard document with oldText and newText.
+  This command does not touch the document at url; update it in one of two ways:
+  - The host can replace text in the document: replace oldText with newText. If oldText is not found,
+    re-read the document and replace the line containing the session id with the matching line of newText.
+  - The host can only overwrite the whole document: save the document to a local file, run this command
+    again with --file <path> to update the file in place, and overwrite the document with the file.`
 
 const HANDOFF_USAGE = `Usage: ah handoff new [<session-id>]
   <session-id> defaults to the current session (see \`ah session\`).`
@@ -328,6 +333,12 @@ function cmdDashboard(args: string[]): number {
     { now: localIsoString(new Date()), cwd, repo: previous ? null : detectRepo(cwd) },
   )
   saveSessionState(next)
+  const file = flags.get('file')
+  if (file !== undefined) {
+    writeFileSync(file, applySessionToDocument(readFileSync(file, 'utf8'), next))
+    console.log(JSON.stringify({ url, file }, null, 2))
+    return 0
+  }
   console.log(JSON.stringify({ url, ...sessionEdit(previous, next) }, null, 2))
   return 0
 }

@@ -106,6 +106,28 @@ export function sessionEdit(previous: SessionRecord | null, next: SessionRecord)
   return { oldText: toLine(previous), newText: toLine(next) }
 }
 
+// 文書全体を書き換えるホスト向け。手元の記録と文書がずれていても、文書中の同じ id の行を置き換え、
+// なければ先頭に足す。
+export function applySessionToDocument(doc: string, record: SessionRecord): string {
+  const start = doc.indexOf(DATA_ANCHOR)
+  if (start === -1) throw new Error('The document has no #dashboard-data block')
+  const bodyStart = start + DATA_ANCHOR.length
+  const bodyEnd = doc.indexOf('</script>', bodyStart)
+  const lines = doc.slice(bodyStart, bodyEnd === -1 ? undefined : bodyEnd).split('\n')
+  const ownLine = (line: string) => {
+    try {
+      const parsed = JSON.parse(line) as { kind?: unknown; id?: unknown }
+      return parsed.kind === 'session' && parsed.id === record.id
+    } catch {
+      return false
+    }
+  }
+  const index = lines.findIndex(ownLine)
+  if (index === -1) lines.unshift(toLine(record))
+  else lines[index] = toLine(record)
+  return doc.slice(0, bodyStart) + lines.join('\n') + (bodyEnd === -1 ? '' : doc.slice(bodyEnd))
+}
+
 export function getDashboardUrl(): string | null {
   const url = loadProvidersLocal({}).config?.dashboard?.url
   return typeof url === 'string' && url.trim() ? url.trim() : null

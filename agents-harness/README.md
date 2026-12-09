@@ -6,7 +6,7 @@
 - frontmatter に `command: true`（またはコマンド名）を持つスキルは、`ah commands deliver` により Claude Code (`~/.claude/commands/`)・Pi (`~/.pi/agent/prompts/`)・Codex (`~/.codex/prompts/`)・Command Code (`~/.commandcode/commands/`)・Antigravity (`~/.gemini/config/skills/<cmd>/SKILL.md`) 向けの slash command を機械的に生成する
 - `.agents/config/models.json`（→ `~/.agents/config/models.json`）がロール別モデル候補とパネルの正本（Git 管理）。環境ごとの `transport` と利用可能 `providers` は Git 管理外の `~/.agents/config/providers.local.json`（または環境変数 `AH_TRANSPORT` / `AH_PROVIDERS`）で指定し、`ah models` が自動でフィルタして返す
 - `ah transport` でこの環境の SubAgent / IndependentAgent 起動手順（`.agents/references/transports/<transport>.md`）のみを取得できる
-- `providers.local.json` の `dashboard.url` にパーソナルダッシュボードの URL を書く。`ah dashboard` は URL とテンプレート（`.agents/references/dashboard/template.html`）を示し、`ah dashboard session` はセッションの行を書き換える置き換え前と後の文字列を出力する。ホストへの書き込みは、環境で使える MCP を使ってエージェントが行う
+- `providers.local.json` の `dashboard.url` にパーソナルダッシュボードの URL を書く。`ah dashboard` は URL とテンプレート（`.agents/references/dashboard/template.html`）を示し、`ah dashboard session` はセッションの行を書き換える置き換え前と後の文字列を出力し、`--file` を付けると手元に保存した文書を書き換える。ホストへの書き込みは、環境で使える MCP などを使ってエージェントが行う
 - `poteto-mode` の Playbook 実行やセッション管理は `ah poteto-mode <subcommand>` で行う。モデル解決 (`ah models`)・transport 確認 (`ah transport`)・診断 (`ah doctor`)・スキル管理 (`ah skills`) はトップレベルコマンドとして提供する
 - 旧ハーネスは `skills/legacy/legacy-harness/` にまとめている (`/legacy-harness`)
 - 外部 CLI の自動生成物やローカル状態など、Git 管理外にするファイルは `.gitignore` で除外している
