@@ -61,6 +61,7 @@ source から消したキーは、target にしかないキーとして残り続
 消す理由は宣言の隣のコメントに書く。
 
 Claude Code の `sandbox.excludedCommands` は配列が設定ファイルをまたいで結合される。エントリは、ワイルドカードがないと引数なしの完全一致になるため、`orca *` のように `*` を付ける。
+`chezmoi`・`home-manager`・このリポジトリの `node internal/src/cli.ts` (`.claude/settings.json`) は `$HOME` や `~/.claude/settings.json` に書き込むため、サンドボックスの外で動かす。auto モードの分類器による確認は残る。
 
 Claude Code の `hooks` だけは、イベントごとの配列も外部ツール (Orca など) が登録した hook を残してマージする。
 前回配布した hooks を `~/.local/state/dotfiles/claude-settings-hooks.json` に記録し、今回と前回の config にない command の hook を外部のものとみなす (`internal/src/merge-config/hooks.ts`)。

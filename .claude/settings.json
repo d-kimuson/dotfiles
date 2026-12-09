@@ -1,0 +1,5 @@
+{
+  "sandbox": {
+    "excludedCommands": ["node internal/src/cli.ts *"]
+  }
+}
