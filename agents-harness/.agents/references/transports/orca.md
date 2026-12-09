@@ -6,6 +6,8 @@ SubAgent（同一ワークスペース）と IndependentAgent（worktree 分離�
 
 `ah models <role>`（パネルは `ah models --panel <name>`）の候補 `runtime:model:effort` を、上から順に `--agent <agent-id> --model <model> --effort <effort>` へ変換して起動する。起動に失敗したら次の候補へフォールバックする。
 
+候補は runtime・model・effort の組である。model だけを取り出して別の runtime で動かさない (例: Claude Code 組み込みの Agent ツールに `gemini-4-neon` を指定しない)。
+
 | runtime | `--agent` | `--model` の形式 |
 | --- | --- | --- |
 | `claude-code` | `claude` | モデル ID (例: `claude-opus-5-5`) |
@@ -13,6 +15,10 @@ SubAgent（同一ワークスペース）と IndependentAgent（worktree 分離�
 | `pi` | `pi` | `provider/id` (例: `opencode-go/deepseek-v4.1-flash`) |
 | `antigravity` | `antigravity` | モデル ID |
 | `command-code` | (下記の別手順) | モデル ID (例: `deepseek/deepseek-v4.1-flash-fast`) |
+
+- effort の `none` は pi と command-code では `off` と書く
+- command-code の deepseek には `medium` と `xhigh` が無いので、`high` と `max` に読み替える
+- antigravity の model は effort を除いた名前 (例: `gemini-4-neon`) を渡す。使える model と effort は `agy models` の一覧 (`<model>-<effort>`) で確かめ、一覧に無い effort は近い値に読み替える。一覧に無い値を渡すと起動しない
 
 ## 起動
 
@@ -37,6 +43,7 @@ orca worktree create --repo path:<clone-path> --name <task-name> --no-parent --a
 
 - 別リポジトリの clone 先は orca の worktree 配置先 (`~/repos/<repo名>/`) と重ならない場所にする。重なると worktree が clone の中に作られ、untracked として見える
 - 結果の `outcome.outcome` が `journaled` か `handed-to-terminal` なら起動済み。`outcome.handle` が子の handle になる
+- 起動の応答が失われたときは、エラーに含まれる operationId を `--retry-launch <operationId>` に渡して同じコマンドを再実行する。新しい起動として再実行しない
 
 command-code は `orca agent launch` と `orca worktree create --agent` でモデルを指定できない (orca が `--model` を拒否する)。command-code は、orca の端末で CLI を直接起動する。IndependentAgent の場合は `--agent` なしの `orca worktree create` で worktree を作り、その worktree を `--worktree` に渡す:
 
@@ -49,10 +56,19 @@ orca terminal create --worktree <selector> --title <task-name> --command "comman
 
 ## 完了報告
 
-`<brief>` の末尾に、親の handle（親の環境変数 `ORCA_TERMINAL_HANDLE` を展開した値）宛てに報告する指示を入れる。
+完了報告は親の handle (親の環境変数 `ORCA_TERMINAL_HANDLE` を展開した値) 宛てに届く。`ORCA_TERMINAL_HANDLE` が無い親は報告を受け取れないので、orca 以外の手段で呼ぶ。orca を再起動すると親の handle は無効になり、子の報告は `terminal_not_found` で届かない。その場合は `orca agent list --json` の `lastAssistantMessage` で子の最終発言を読む。
+
+`<brief>` の末尾に、報告を書いたファイルを親の handle 宛てに送る指示を入れる。本文を `--body` に直接渡すと、バッククォートなどが shell の引用で欠ける:
 
 ```bash
-orca orchestration send --to <parent-handle> --subject "<task-name>" --body "<結果要約>" --json
+orca orchestration send --to <parent-handle> --subject "<task-name>" --body-file <report-file> --json
 ```
 
-親は待機中に orca から通知を受け、`orca orchestration check --json` で報告を読む。子の途中経過は `orca agent read <orca_session_id> --json` で読める。
+親は待機中に orca から通知を受け、`orca orchestration check --json` で報告を読む。子の途中経過は `orca agent read <orca_session_id> --json` で読める。報告を受けたら、子の成果物 (ファイル・diff) を自分で確かめる。
+
+## 複数の子と異常時
+
+- 複数の子を呼ぶときは、全員を起動してから報告をまとめて待つ。書き込む子どうしは worktree か編集範囲を分ける
+- 子が進まないときは `orca terminal read --terminal <handle> --json` で画面を読む。claude のフォルダ信頼ダイアログで止まっていれば、`orca terminal send --terminal <handle> --text 'j'` で `Yes, I trust this folder` に移してから、別の `send` で `--enter` を送る。番号キーは効かず、先に Enter を送ると claude が終了する
+- 子を止めるときは、`orca agent show <orca_session_id> --json` で子の terminal を確かめ、`orca terminal close --terminal <handle> --json` で閉じる
+- ここに無いコマンドやフラグが要るとき、またはコマンドが想定外に失敗したときは、`orca skills get orchestration` でインストール済みの orca に合った手順書を読む
