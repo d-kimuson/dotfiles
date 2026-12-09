@@ -55,3 +55,10 @@
 
 - エージェントはセッションの開始時・人間の判断を待つとき・再開時・終了時に `ah dashboard session --title <作業の題> --status <active|waiting|done>` を実行し、`ah dashboard session --help` の手順で Personal Dashboard の文書を更新する
 - 親エージェントは SubAgent を起動するときに `ah session` の出力をブリーフで SubAgent に渡し、SubAgent は `--parent` に親のセッション ID を渡す
+- エージェントは本人に渡すドキュメントや成果物 (リポジトリ外に作った文書、PR、デザインなど) を作ったときに、`role` を `author` か `edit` にした `link` レコードを `ah dashboard put` で作り、`ah dashboard put --help` の手順でダッシュボードの文書に足す
+- エージェントは同じ成果物のタイトルと URL を、今日のデイリーサマリー (`~/.agents/state/daily-summaries/<yyyy>/<mm>/<dd>.md`) の `## 成果物` に 1 行で追記する。今日のデイリーサマリーが無い場合、エージェントは `# yyyy-mm-dd` と `## 成果物` だけのファイルを作る
+
+## Troubleshots
+
+- エージェントはコミットするときにセッションを振り返り、ユーザースコープのハーネスが原因の不都合があれば `~/.agents/troubleshots/README.md` の形式で `~/.agents/troubleshots/<topic>.md` に記録する
+- 同じ症状のファイルが `~/.agents/troubleshots/` にすでにある場合、エージェントは新しいファイルを作らず `## Occurrences` に追記する
