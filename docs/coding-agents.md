@@ -20,7 +20,7 @@ Claude Code、Codex、Pi、Command Code、Antigravity CLI の設定は、chezmoi
 
 ### グローバルの skills、transports、slash commands (`ah` CLI)
 
-- スキル正本は `agents-harness/skills/{group}/{name}/SKILL.md` に置く。各 Agent は `AGENTS.md` の案内に従い、初動で `ah load-context`（`autoload: true` スキル一覧・現在の transport・利用可能なモデルロール一覧）を実行し、必要時に `ah skills search <query>` / `ah skills read <name|group/name>` で動的ロードする。
+- スキル正本は `agents-harness/skills/{group}/{name}/SKILL.md` に置く。各 Agent は `AGENTS.md` の案内に従い、初動で `ah load-context`（`model-invocable: true` のスキル一覧・現在の transport・利用可能なモデルロール一覧）を実行し、必要時に `ah skills search <query>` / `ah skills read <name|group/name>` で動的ロードする。
 - frontmatter に `command: true`（または任意のコマンド名）を指定したスキルは、`ah commands deliver` により Claude Code (`~/.claude/commands/`)・Pi (`~/.pi/agent/prompts/`)・Codex (`~/.codex/prompts/`)・Command Code (`~/.commandcode/commands/`)・Antigravity (`~/.gemini/config/skills/<cmd>/SKILL.md`) 向けの slash command を機械的に生成する (`dotfiles-apply` でも実行)。
 - 複数 Agent 協調時の transport 手順は `agents-harness/.agents/references/transports/`（→ `~/.agents/references/transports/`）に置き、`ah transport` でこの環境の transport 手順だけを参照する。
 - モデル候補の正本は Git 管理の `agents-harness/.agents/config/models.json`（→ `~/.agents/config/models.json`）に置き、環境ごとの `transport` と利用可能 `providers` は Git 管理外の `~/.agents/config/providers.local.json`（または環境変数 `AH_TRANSPORT` / `AH_PROVIDERS`）で指定する。`ah models` はこれらに従って実行可能な候補だけを返す。

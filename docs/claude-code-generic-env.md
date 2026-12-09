@@ -121,7 +121,7 @@ fi
 `providers.local.json` の `dashboard.url` に、パーソナルダッシュボードの文書の URL を書く。URL は未定 (TBD) である。
 
 - `ah dashboard` は、設定した URL とテンプレート (`~/.agents/references/dashboard/template.html`) のパスを出力する。
-- `ah dashboard session <runtime>:<session-id> ...` は、セッションの行を書き換えるための置き換え前と後の文字列を出力する。文書への書き込みは、この環境で使える MCP を使ってエージェントが行う。
+- `ah dashboard session ...` は、セッションの行を書き換えるための置き換え前と後の文字列を出力する。文書への書き込みは、この環境で使える MCP を使ってエージェントが行う。
 
 ## セッション内での更新
 

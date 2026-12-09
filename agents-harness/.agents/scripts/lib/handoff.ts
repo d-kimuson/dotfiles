@@ -1,5 +1,4 @@
 import { execFileSync } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
 import { appendFileSync, copyFileSync, existsSync, mkdirSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 import { SHARED_REFERENCES_DIR } from './paths.ts'
@@ -50,8 +49,8 @@ function ensureIgnored(cwd: string, file: string): void {
   appendFileSync(exclude, `\n/${relative(top, join(cwd, HANDOFF_DIR))}/\n`)
 }
 
-export function createHandoff(cwd: string, sessionId: string | undefined, now: Date): string {
-  const dir = join(cwd, HANDOFF_DIR, handoffDirName(now, sessionId ?? randomUUID()))
+export function createHandoff(cwd: string, sessionId: string, now: Date): string {
+  const dir = join(cwd, HANDOFF_DIR, handoffDirName(now, sessionId))
   const file = join(dir, 'index.md')
   if (existsSync(file)) return file
   mkdirSync(dir, { recursive: true })

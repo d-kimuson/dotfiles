@@ -2,6 +2,7 @@ import { run as runLegacyHarness } from '../../../skills/legacy/legacy-harness/s
 import { deliverCommands } from './commands.ts'
 import { runDoctor } from './doctor.ts'
 import { createHandoff } from './handoff.ts'
+import { requireCurrentSession } from './session.ts'
 import {
   formatModelsSummary,
   loadModelsConfig,
@@ -12,7 +13,7 @@ import {
 import { getModelsConfigPath } from './paths.ts'
 import { runPotetoMode } from './poteto-mode/cli.ts'
 import {
-  listAutoloadSkills,
+  listModelInvocableSkills,
   listSkillGroups,
   readSkillContent,
   resolveSkill,
@@ -43,8 +44,9 @@ Usage:
   ah models [role] | --panel <name>
   ah transport [--name]
   ah dashboard
-  ah dashboard session <runtime>:<session-id> [--title <title>] [--status active|waiting|done]
-                       [--task <task-id>] [--parent <session-id>] [--model <model>] [--repo <owner/name>] [--cwd <path>]
+  ah session
+  ah dashboard session [<runtime>:<session-id>] [--title <title>] [--status active|waiting|done]
+                         [--task <task-id>] [--parent <session-id>] [--model <model>] [--repo <owner/name>] [--cwd <path>]
   ah handoff new [<session-id>]
   ah subscriptions [provider] [--json]
   ah doctor
@@ -57,12 +59,12 @@ Extensions:
 function cmdLoadContext(): number {
   const lines: string[] = ['# Context', '']
 
-  const autoloadSkills = listAutoloadSkills()
-  lines.push('## Skills (autoload)')
-  if (autoloadSkills.length === 0) {
+  const invocableSkills = listModelInvocableSkills()
+  lines.push('## Skills (`ah skills read <id>` when the task matches the description)')
+  if (invocableSkills.length === 0) {
     lines.push('(none)')
   } else {
-    for (const sk of autoloadSkills) {
+    for (const sk of invocableSkills) {
       lines.push(`- **${sk.id}**: ${sk.description}`)
     }
   }
@@ -244,6 +246,27 @@ function cmdTransport(args: string[]): number {
   return 0
 }
 
+const DASHBOARD_SESSION_USAGE = `Usage: ah dashboard session [<runtime>:<session-id>] [--title <title>] [--status active|waiting|done]
+                            [--task <task-id>] [--parent <session-id>] [--model <model>] [--repo <owner/name>] [--cwd <path>]
+  <runtime>:<session-id> defaults to the current session (see \`ah session\`).`
+
+const HANDOFF_USAGE = `Usage: ah handoff new [<session-id>]
+  <session-id> defaults to the current session (see \`ah session\`).`
+
+function isHelp(arg: string | undefined): boolean {
+  return arg === '-h' || arg === '--help'
+}
+
+function cmdSession(args: string[]): number {
+  if (isHelp(args[0])) {
+    console.log('Usage: ah session\n  Prints <runtime>:<session-id> of the current session.')
+    return 0
+  }
+  const session = requireCurrentSession()
+  console.log(`${session.runtime}:${session.id}`)
+  return 0
+}
+
 function cmdDashboard(args: string[]): number {
   const url = getDashboardUrl()
   if (args[0] === undefined) {
@@ -251,12 +274,17 @@ function cmdDashboard(args: string[]): number {
     console.log(`template: ${TEMPLATE_PATH}`)
     return 0
   }
-  if (args[0] !== 'session' || !args[1] || args[1].startsWith('--')) {
-    console.error('Usage: ah dashboard session <runtime>:<session-id> [options]')
+  if (args[0] !== 'session') {
+    console.error(DASHBOARD_SESSION_USAGE)
     return 1
   }
+  if (args.slice(1).some(isHelp)) {
+    console.log(DASHBOARD_SESSION_USAGE)
+    return 0
+  }
+  const explicitId = args[1] !== undefined && !args[1].startsWith('--') ? args[1] : undefined
   const flags = new Map<string, string>()
-  for (let i = 2; i < args.length; i += 2) {
+  for (let i = explicitId ? 2 : 1; i < args.length; i += 2) {
     const key = args[i]
     const value = args[i + 1]
     if (!key?.startsWith('--') || value === undefined) {
@@ -270,7 +298,12 @@ function cmdDashboard(args: string[]): number {
     console.error(`--status must be one of ${SESSION_STATUSES.join(', ')}`)
     return 1
   }
-  const id = args[1]
+  const id =
+    explicitId ??
+    (() => {
+      const session = requireCurrentSession()
+      return `${session.runtime}:${session.id}`
+    })()
   const previous = loadSessionState(id)
   const cwd = flags.get('cwd') ?? process.cwd()
   const next = nextSessionRecord(
@@ -305,11 +338,16 @@ function cmdSubscriptions(args: string[]): number {
 }
 
 function cmdHandoff(args: string[]): number {
+  if (isHelp(args[0]) || isHelp(args[1])) {
+    console.log(HANDOFF_USAGE)
+    return 0
+  }
   if (args[0] !== 'new' || (args[1] !== undefined && args[1].startsWith('-'))) {
-    console.error('Usage: ah handoff new [<session-id>]')
+    console.error(HANDOFF_USAGE)
     return 1
   }
-  console.log(createHandoff(process.cwd(), args[1], new Date()))
+  const sessionId = args[1] ?? requireCurrentSession().id
+  console.log(createHandoff(process.cwd(), sessionId, new Date()))
   return 0
 }
 
@@ -347,6 +385,8 @@ export async function run(argv: string[]): Promise<number> {
         return cmdDashboard(rest)
       case 'handoff':
         return cmdHandoff(rest)
+      case 'session':
+        return cmdSession(rest)
       case 'doctor':
         return cmdDoctor()
       case 'poteto-mode':

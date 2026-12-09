@@ -1,3 +1,4 @@
+import { currentSession } from '../session.ts'
 import { resolveSkillPath } from '../skills.ts'
 import { getLoadedRefs, openBoardDb, recordLoadedRef } from './db.ts'
 import { renderDepGraphAscii, renderDepGraphHtml, renderDepGraphMermaid } from './graph.ts'
@@ -54,7 +55,7 @@ function cmdListPlaybooks(): number {
 }
 
 function cmdUsePlaybook(args: string[]): number {
-  let sessionId = process.env.POTETO_MODE_SESSION ?? null
+  let sessionId = process.env.POTETO_MODE_SESSION ?? currentSession()?.id ?? null
   let forceRefs = false
   const positional: string[] = []
 
@@ -62,6 +63,12 @@ function cmdUsePlaybook(args: string[]): number {
     const arg = args[i]
     if (arg === undefined) continue
     const next = args[i + 1]
+    if (arg === '-h' || arg === '--help') {
+      console.log(
+        'Usage: ah poteto-mode use-playbook [--session <session-id>] [--force-refs] <name>\n  --session defaults to the current session (see `ah session`).',
+      )
+      return 0
+    }
     if (arg === '--session' && next !== undefined) {
       sessionId = next
       i++

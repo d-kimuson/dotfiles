@@ -12,7 +12,7 @@ SubAgent（同一ワークスペース）と IndependentAgent（worktree 分離�
 | `codex` | `codex` | モデル ID |
 | `pi` | `pi` | `provider/id` (例: `opencode-go/deepseek-v4.1-flash`) |
 | `antigravity` | `antigravity` | モデル ID |
-| `command-code` | `command-code` | モデル ID |
+| `command-code` | `command-code` | 指定できない。orca は `--model` を拒否し、`--effort` は `--model` なしでは使えないため、両方を付けずに起動する。子は `~/.commandcode/config.json` のモデルで動く |
 
 ## 起動
 

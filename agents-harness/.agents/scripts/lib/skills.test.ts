@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  listAutoloadSkills,
+  listModelInvocableSkills,
   listSkillGroups,
   listSkills,
   parseSkillFrontmatter,
@@ -21,21 +21,21 @@ function createSkill(root: string, group: string, name: string, content: string)
 }
 
 describe('skills', () => {
-  it('parses frontmatter fields including autoload and command', () => {
+  it('parses frontmatter fields including model-invocable and command', () => {
     const fm = parseSkillFrontmatter(`---
 name: poteto-mode
 description: multi-agent harness
-autoload: true
+model-invocable: true
 command: true
 ---
 body`)
     assert.equal(fm.name, 'poteto-mode')
     assert.equal(fm.description, 'multi-agent harness')
-    assert.equal(fm.autoload, true)
+    assert.equal(fm.modelInvocable, true)
     assert.equal(fm.command, true)
   })
 
-  it('discovers grouped skills, filters autoload/group, searches, and resolves by id or name', () => {
+  it('discovers grouped skills, filters model-invocable/group, searches, and resolves by id or name', () => {
     const root = mkdtempSync(join(tmpdir(), 'ah-skills-test-'))
     try {
       createSkill(
@@ -45,7 +45,7 @@ body`)
         `---
 name: poteto-mode
 description: Playbook harness
-autoload: true
+model-invocable: true
 command: true
 ---
 Playbook body`,
@@ -73,9 +73,9 @@ Deploy workers with wrangler`,
       assert.equal(cfOnly.length, 1)
       assert.equal(cfOnly[0]?.command, 'cf-wrangler')
 
-      const autoload = listAutoloadSkills({ skillsDir: root })
+      const invocable = listModelInvocableSkills({ skillsDir: root })
       assert.deepEqual(
-        autoload.map((s) => s.id),
+        invocable.map((s) => s.id),
         ['poteto-mode/poteto-mode'],
       )
 

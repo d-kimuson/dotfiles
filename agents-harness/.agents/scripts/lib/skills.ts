@@ -8,7 +8,7 @@ export interface SkillMeta {
   group: string
   id: string
   description: string
-  autoload: boolean
+  modelInvocable: boolean
   command: string | null
   filePath: string
 }
@@ -16,7 +16,7 @@ export interface SkillMeta {
 interface ParsedFrontmatter {
   name?: string
   description?: string
-  autoload?: boolean
+  modelInvocable?: boolean
   command?: boolean | string
 }
 
@@ -37,7 +37,7 @@ export function parseSkillFrontmatter(content: string): ParsedFrontmatter {
       return {
         name: typeof rec.name === 'string' && rec.name.trim() ? rec.name.trim() : undefined,
         description: typeof rec.description === 'string' ? rec.description.trim() : undefined,
-        autoload: rec.autoload === true,
+        modelInvocable: rec['model-invocable'] === true,
         command,
       }
     }
@@ -81,7 +81,7 @@ export function listSkills(opts: ListSkillsOptions = {}): SkillMeta[] {
         group: groupEntry.name,
         id: `${groupEntry.name}/${name}`,
         description: fm.description || '',
-        autoload: fm.autoload === true,
+        modelInvocable: fm.modelInvocable === true,
         command,
         filePath: skillFile,
       })
@@ -91,8 +91,8 @@ export function listSkills(opts: ListSkillsOptions = {}): SkillMeta[] {
   return results.sort((a, b) => a.id.localeCompare(b.id))
 }
 
-export function listAutoloadSkills(opts: ListSkillsOptions = {}): SkillMeta[] {
-  return listSkills(opts).filter((s) => s.autoload)
+export function listModelInvocableSkills(opts: ListSkillsOptions = {}): SkillMeta[] {
+  return listSkills(opts).filter((s) => s.modelInvocable)
 }
 
 export interface SkillGroupSummary {

@@ -17,7 +17,7 @@ import {
 } from './paths.ts'
 import { openBoardDb } from './poteto-mode/db.ts'
 import { validatePlaybooks } from './poteto-mode/validate.ts'
-import { listAutoloadSkills, listSkills } from './skills.ts'
+import { listModelInvocableSkills, listSkills } from './skills.ts'
 
 export interface DoctorCheck {
   name: string
@@ -47,12 +47,12 @@ export function runDoctor(): DoctorCheck[] {
   })
 
   const skills = listSkills()
-  const autoloadSkills = listAutoloadSkills()
+  const invocableSkills = listModelInvocableSkills()
   const commandSkills = skills.filter((s) => s.command !== null)
   checks.push({
     name: 'skills',
     status: skills.length > 0 ? 'ok' : 'warn',
-    detail: `${skills.length} skill(s) discovered (${autoloadSkills.length} autoload, ${commandSkills.length} command)`,
+    detail: `${skills.length} skill(s) discovered (${invocableSkills.length} model-invocable, ${commandSkills.length} command)`,
   })
 
   checks.push({
