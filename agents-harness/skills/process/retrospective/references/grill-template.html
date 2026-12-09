@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>振り返り 2026-12-03〜2026-12-09</title>
+<script type="module" src="https://cdn.jsdelivr.net/npm/dev-process-kit@0.5.2/dist/views/plain.js"></script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/dev-process-kit@0.5.2/dist/components.js"></script>
+<style>
+  html, body { height: 100%; margin: 0; }
+  dpk-app { display: block; height: 100%; }
+  body > :not(:defined) { visibility: hidden; animation: dpk-reveal 0s 2s forwards; }
+  @keyframes dpk-reveal { to { visibility: visible; } }
+
+  .retro { max-width: 880px; margin: 0 auto; padding: 24px 16px 64px; }
+  .retro .period { color: var(--dpk-text-muted, #666); margin-top: 0; }
+  .item { border: 1px solid var(--dpk-border, #ddd); border-radius: 8px; padding: 16px; margin: 16px 0; }
+  .item h3 { margin: 0 0 8px; }
+  .item dl { display: grid; grid-template-columns: 4em 1fr; gap: 8px 12px; margin: 0; }
+  .item dt { font-weight: 600; color: var(--dpk-text-muted, #666); }
+  .item dd { margin: 0; }
+  .item blockquote { margin: 0 0 4px; padding-left: 12px; border-left: 3px solid var(--dpk-border, #ddd); }
+  .item .source { font-size: 13px; color: var(--dpk-text-muted, #666); font-family: ui-monospace, monospace; }
+  .term { font-weight: 700; }
+</style>
+</head>
+<body>
+<dpk-app lang="ja" storage-key="retrospective-2026-12-10" page-nav="sidebar-wide">
+  <script type="application/json">
+    { "title": "振り返り 2026-12-03〜2026-12-09" }
+  </script>
+
+  <dpk-page name="summary" label="行動のまとめ">
+    <dpk-view-plain>
+      <script type="application/json">
+        { "sections": [{ "id": "flow", "title": "対象期間の行動" }] }
+      </script>
+      <div slot="main" class="retro">
+        <h1>対象期間の行動</h1>
+        <p class="period">2026-12-03〜2026-12-09 / セッション 18 件 / デイリーサマリー 5 日分</p>
+        <section data-dpk-target="section:flow">
+          <dpk-diagram id="flow" label="対象期間の行動" direction="right">
+            <dpk-diagram-group id="g-dashboard" label="パーソナルダッシュボード" tone="blue">
+              <dpk-diagram-node id="t-template" tone="blue">テンプレートの作り直し</dpk-diagram-node>
+              <dpk-diagram-node id="t-put" tone="blue">ah dashboard put</dpk-diagram-node>
+            </dpk-diagram-group>
+            <dpk-diagram-group id="g-planning" label="デイリープランニング" tone="green">
+              <dpk-diagram-node id="t-sessions" tone="green">ah sessions</dpk-diagram-node>
+              <dpk-diagram-node id="t-skill" tone="green">daily-planning スキル</dpk-diagram-node>
+            </dpk-diagram-group>
+            <dpk-diagram-node id="t-move" tone="danger">core → process へ移動</dpk-diagram-node>
+            <dpk-diagram-edge id="e1" from="t-template" to="t-put"></dpk-diagram-edge>
+            <dpk-diagram-edge id="e2" from="t-sessions" to="t-skill"></dpk-diagram-edge>
+            <dpk-diagram-edge id="e3" from="t-put" to="t-skill"></dpk-diagram-edge>
+            <dpk-diagram-edge id="e4" from="t-skill" to="t-move" tone="danger" line="dashed">手戻り</dpk-diagram-edge>
+          </dpk-diagram>
+        </section>
+      </div>
+    </dpk-view-plain>
+  </dpk-page>
+
+  <dpk-page name="vocabulary" label="語彙">
+    <dpk-view-plain>
+      <script type="application/json">
+        { "sections": [{ "id": "v-side-peek", "title": "サイドピーク" }] }
+      </script>
+      <script type="application/json" data-dpk-grill>
+        {
+          "questions": [
+            {
+              "id": "v-side-peek",
+              "ref": "V1",
+              "title": "「一覧から開いたまま右に詳細を出す画面」をサイドピークと呼べるか？",
+              "description": "本人が 3 回、同じ画面構成を文で説明していた。",
+              "options": [
+                { "id": "know", "label": "知っていた" },
+                { "id": "new", "label": "初めて知った。次から使う" },
+                { "id": "differ", "label": "指している構成が違う" }
+              ]
+            }
+          ]
+        }
+      </script>
+      <div slot="main" class="retro">
+        <h1>語彙</h1>
+        <article class="item" data-dpk-target="section:v-side-peek" data-grill-questions="V1">
+          <h3><span class="term">サイドピーク</span> (side peek)</h3>
+          <dl>
+            <dt>根拠</dt>
+            <dd>
+              <blockquote>一覧は残したまま、右側に詳細をスライドで出して…</blockquote>
+              <div class="source">claude-code:0000aaaa / 2026-12-05</div>
+            </dd>
+            <dt>指摘</dt>
+            <dd>一覧の文脈を保ったまま詳細を重ねて表示する構成の定着した名前である。モーダルや画面遷移との対比で使う。</dd>
+          </dl>
+        </article>
+      </div>
+    </dpk-view-plain>
+  </dpk-page>
+
+  <dpk-page name="knowledge" label="知識">
+    <dpk-view-plain>
+      <script type="application/json">
+        { "sections": [{ "id": "k-symlink", "title": "symlink と配布" }] }
+      </script>
+      <script type="application/json" data-dpk-grill>
+        {
+          "questions": [
+            {
+              "id": "k-symlink",
+              "ref": "K1",
+              "title": "~/.agents が symlink のとき、chezmoi apply を実行しないと変更は反映されないか？",
+              "description": "判断の前提になった理解を確かめる。",
+              "options": [
+                { "id": "yes", "label": "反映されない" },
+                { "id": "no", "label": "反映される" }
+              ]
+            }
+          ]
+        }
+      </script>
+      <div slot="main" class="retro">
+        <h1>知識</h1>
+        <article class="item" data-dpk-target="section:k-symlink" data-grill-questions="K1">
+          <h3>symlink 先の変更は apply なしで反映される</h3>
+          <dl>
+            <dt>根拠</dt>
+            <dd>
+              <blockquote>skills を直したので chezmoi apply しておいて</blockquote>
+              <div class="source">claude-code:0000bbbb / 2026-12-07</div>
+            </dd>
+            <dt>指摘</dt>
+            <dd>chezmoi が管理するのは symlink 自体であり、symlink 先のファイルの変更は即座に見える。apply が要るのはテンプレートから生成するファイルだけである。</dd>
+          </dl>
+        </article>
+      </div>
+    </dpk-view-plain>
+  </dpk-page>
+
+  <dpk-page name="judgment" label="判断">
+    <dpk-view-plain>
+      <script type="application/json">
+        { "sections": [{ "id": "j-group", "title": "スキルの置き場所" }] }
+      </script>
+      <script type="application/json" data-dpk-grill>
+        {
+          "questions": [
+            {
+              "id": "j-group",
+              "ref": "J1",
+              "title": "スキルを作る前にグループと起動方法を決める手順を足すか？",
+              "description": "置き場所を後から変えた結果、コミットと配布をやり直した。",
+              "options": [
+                { "id": "add", "label": "スキル作成の手順に足す" },
+                { "id": "skip", "label": "足さない。後から動かす費用は小さい" }
+              ]
+            }
+          ]
+        }
+      </script>
+      <div slot="main" class="retro">
+        <h1>判断</h1>
+        <article class="item" data-dpk-target="section:j-group" data-grill-questions="J1">
+          <h3>スキルの置き場所を実装の後に決めた</h3>
+          <dpk-diagram id="j-group-diagram" label="スキルの置き場所の判断" direction="right">
+            <dpk-diagram-node id="impl" tone="neutral">core に実装</dpk-diagram-node>
+            <dpk-diagram-node id="commit" tone="neutral">コミット</dpk-diagram-node>
+            <dpk-diagram-node id="review" shape="diamond" tone="amber">本人の確認</dpk-diagram-node>
+            <dpk-diagram-node id="move" tone="danger">process へ移動・再配布</dpk-diagram-node>
+            <dpk-diagram-node id="better" tone="green">先に group と model-invocable を決める</dpk-diagram-node>
+            <dpk-diagram-edge id="j1" from="impl" to="commit"></dpk-diagram-edge>
+            <dpk-diagram-edge id="j2" from="commit" to="review"></dpk-diagram-edge>
+            <dpk-diagram-edge id="j3" from="review" to="move" tone="danger">手戻り</dpk-diagram-edge>
+            <dpk-diagram-edge id="j4" from="better" to="impl" tone="green" line="dashed">より良い案</dpk-diagram-edge>
+          </dpk-diagram>
+          <dl>
+            <dt>根拠</dt>
+            <dd>
+              <blockquote>core より process って切ってそっちに移動してほしい</blockquote>
+              <div class="source">claude-code:0000cccc / 2026-12-09</div>
+            </dd>
+            <dt>指摘</dt>
+            <dd>グループと起動方法はスキルの利用者を決める判断であり、本文より先に決まる。実装の後に確認したため、移動と再配布が発生した。</dd>
+          </dl>
+        </article>
+      </div>
+    </dpk-view-plain>
+  </dpk-page>
+
+  <dpk-page name="improvement" label="改善">
+    <dpk-view-plain>
+      <script type="application/json">
+        { "sections": [{ "id": "i-legacy-paths", "title": "legacy-harness の参照パス" }] }
+      </script>
+      <script type="application/json" data-dpk-grill>
+        {
+          "questions": [
+            {
+              "id": "i-legacy-paths",
+              "ref": "I1",
+              "title": "スキルを移動したときに参照パスを検査する仕組みを足すか？",
+              "description": "~/.agents/troubleshots/ に記録があり、同じ種類の不都合が 2 セッションで起きた。",
+              "options": [
+                { "id": "doctor", "label": "ah doctor に参照パスの検査を足す" },
+                { "id": "manual", "label": "移動時の手順に grep を足すだけにする" },
+                { "id": "none", "label": "何もしない" }
+              ]
+            }
+          ]
+        }
+      </script>
+      <div slot="main" class="retro">
+        <h1>改善</h1>
+        <article class="item" data-dpk-target="section:i-legacy-paths" data-grill-questions="I1">
+          <h3>スキルの移動で参照パスが壊れたまま残った</h3>
+          <dl>
+            <dt>根拠</dt>
+            <dd>
+              <blockquote>legacy-harness の参照パスが存在しない ~/.agents/skills を指す</blockquote>
+              <div class="source">~/.agents/troubleshots/legacy-harness-paths-point-to-missing-skills-dir.md</div>
+            </dd>
+            <dt>指摘</dt>
+            <dd>スキルの置き場所を変える変更に、参照パスを検査する手段が無い。検査が無いため、壊れた参照はエージェントが読みに行くまで見つからない。</dd>
+          </dl>
+        </article>
+      </div>
+    </dpk-view-plain>
+  </dpk-page>
+</dpk-app>
+</body>
+</html>
