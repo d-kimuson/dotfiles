@@ -329,7 +329,20 @@ function cmdDashboard(args: string[]): number {
   return 0
 }
 
+const SUBSCRIPTIONS_USAGE = `Usage: ah subscriptions [provider] [--json]
+  Shows the latest rate limit usage of each subscription, recorded by the statusline and runtime extensions.
+  used:     share of the window's limit already consumed
+  elapsed:  share of the window's duration already passed
+  pace:     used / elapsed. Above 1.0x the limit runs out before the window resets
+  observed: age of the record. An old or expired record does not show the current usage
+  Providers of \`ah models\` candidates: claude-code:* -> claude-code, antigravity:* -> agy,
+  pi:openai-codex/* and codex:* -> codex, pi:opencode-go/* -> opencode-go`
+
 function cmdSubscriptions(args: string[]): number {
+  if (args.some(isHelp)) {
+    console.log(SUBSCRIPTIONS_USAGE)
+    return 0
+  }
   const asJson = args.includes('--json')
   const provider = args.find((a) => !a.startsWith('-'))
   const subs = loadSubscriptions({ provider })
