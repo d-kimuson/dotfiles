@@ -16,6 +16,7 @@
 | マージ設定 | `merge-config` | ツールが書き換える既存の設定を残し、管理するキーだけを合わせる |
 | dry-run | `--dry-run`、`internal/src/dry-run/describe-changes.ts` | 反映せず、変わるキーパスだけを示す |
 | ローカル LLM | `local-llm/`、`localLLM` (`chezmoi/.chezmoidata.toml`) | 同じマシンのツールに `https://llama.localhost` で提供する llama.cpp のルータ。`localLLM` が true のマシンでだけ動かす |
+| パーソナルダッシュボード | `ah dashboard`、`agents-harness/.agents/references/dashboard/template.html` | 本人のタスク・計画・エージェントのセッション・成果物・メッセージを 1 枚に載せる HTML 文書。英語の文脈では personal dashboard と書く |
 | 秘密情報 | `shell/env-secrets.sh.tpl` | API キーなど。1Password の参照 (`op://…`) としてだけコミットする |
 
 ## Invariants
