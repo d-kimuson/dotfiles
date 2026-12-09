@@ -5,9 +5,9 @@ description: 過去のセッションログを振り返り、ハーネスへの�
 
 # retro
 
-前回の retro 以降のセッションログから改善の機会を探し、Gap Report にして本人に選ばせる。選ばれたものだけを反映する。
+対象期間のセッションログから改善の機会を探し、Gap Report にして本人に選ばせる。選ばれたものだけを反映する。
 
-1. `node ~/.agents/skills/legacy-harness/playbooks/retro/scripts/sessions.ts > <scratchpad>/sessions.md` で、Claude Code・Codex・Pi・Command Code のログから本人の発言を抽出する。既定の期間は前回の retro 以降 (初回は 2 週間)。引数で期間の指定があれば `--since <ISO 8601>` を付ける。
+1. `ah sessions --since <開始日> > <scratchpad>/sessions.md` で、Claude Code・Codex・Pi・Command Code のログから本人の発言を抽出する。開始日は、引数で期間の指定があればその日、無ければ 2 週間前とする。
 2. 改善の機会を探す。出力が大きければ、セッションごとに分けて SubAgent に読ませ、根拠の発言とログのパスを付けて返させる。
 
    | 種類 | 兆候 |
@@ -21,4 +21,3 @@ description: 過去のセッションログを振り返り、ハーネスへの�
 4. 採用された項目を反映する。
    - 期待値 Gap: `~/.agents/skills/legacy-harness/guidelines/harness.md` に従って User Scope Harness を直す。
    - スキル不足: 採用されたトピックごとに、根拠の発言とログのパスを添えて `/legacy-harness learn-it <トピック>` で学べることを本人に伝える。本人が今学ぶと答えたら、`learn-it` Playbook でそのトピックの学習を始める。
-5. `node ~/.agents/skills/legacy-harness/playbooks/retro/scripts/sessions.ts --mark` で今回の実行を記録する。

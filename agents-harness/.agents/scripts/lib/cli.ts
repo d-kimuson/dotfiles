@@ -4,6 +4,7 @@ import { deliverCommands } from './commands.ts'
 import { runDoctor } from './doctor.ts'
 import { createHandoff } from './handoff.ts'
 import { requireCurrentSession } from './session.ts'
+import { runSessions } from './sessions.ts'
 import {
   formatModelsSummary,
   loadModelsConfig,
@@ -47,6 +48,7 @@ Usage:
   ah transport [--name]
   ah dashboard
   ah session
+  ah sessions [--since <date>] [--until <date>] [--agent <name>]...
   ah dashboard session [<runtime>:<session-id>] [--title <title>] [--status active|waiting|done]
                          [--task <task-id>] [--parent <session-id>] [--model <model>] [--repo <owner/name>] [--cwd <path>] [--file <path>]
   ah handoff new [<session-id>]
@@ -418,6 +420,8 @@ export async function run(argv: string[]): Promise<number> {
         return cmdHandoff(rest)
       case 'session':
         return cmdSession(rest)
+      case 'sessions':
+        return runSessions(rest)
       case 'doctor':
         return cmdDoctor()
       case 'poteto-mode':

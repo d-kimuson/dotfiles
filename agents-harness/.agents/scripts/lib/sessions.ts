@@ -1,9 +1,7 @@
-#!/usr/bin/env node
 // Claude Code・Codex・Pi・Command Code のセッションログから、期間内に本人が書いたメッセージだけを Markdown で出力する。
-// --mark は今回の実行時刻を記録し、次回の既定の開始時刻にする。--agent (複数可: claude, codex, pi, commandcode) で読むログを絞る。
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { homedir } from "node:os"
-import { dirname, join } from "node:path"
+import { join } from "node:path"
 import { parseArgs } from "node:util"
 import { zstdDecompressSync } from "node:zlib"
 
@@ -17,7 +15,7 @@ export const sessionRef = (agent: Agent, path: string): string | undefined => {
   return id === undefined ? undefined : `${PROVIDERS[agent]} ${id}`
 }
 
-const DEFAULT_DAYS = 14
+const DEFAULT_HOURS = 24
 
 const textsOf = (content: unknown): string[] => {
   if (typeof content === "string") return [content]
@@ -103,37 +101,25 @@ export const renderMarkdown = (sessions: Session[], since: string, maxChars: num
   return out.join("\n")
 }
 
-const main = (): void => {
-  const home = homedir()
-  const lastRunPath = join(home, ".agents", "state", "retro", "last-run")
-  const { values } = parseArgs({
-    options: {
-      since: { type: "string" },
-      "max-chars": { type: "string", default: "800" },
-      mark: { type: "boolean" },
-      agent: { type: "string", multiple: true },
-    },
-  })
-  if (values.mark === true) {
-    mkdirSync(dirname(lastRunPath), { recursive: true })
-    writeFileSync(lastRunPath, `${new Date().toISOString()}\n`)
-    console.log(`marked: ${lastRunPath}`)
-    return
-  }
-  const since =
-    values.since ??
-    (existsSync(lastRunPath)
-      ? readFileSync(lastRunPath, "utf8").trim()
-      : new Date(Date.now() - DEFAULT_DAYS * 24 * 60 * 60 * 1000).toISOString())
+export interface CollectOptions {
+  since: string
+  until?: string
+  agents?: string[]
+  home?: string
+}
+
+export const collectSessions = ({ since, until, agents, home = homedir() }: CollectOptions): Session[] => {
   const sinceMs = Date.parse(since)
+  const untilMs = until === undefined ? Number.POSITIVE_INFINITY : Date.parse(until)
+  if (Number.isNaN(sinceMs) || Number.isNaN(untilMs)) throw new Error("--since and --until must be dates or ISO 8601 date-times")
+  const inRange = (at: string) => Date.parse(at) >= sinceMs && Date.parse(at) < untilMs
   const roots: [Agent, string][] = [
     ["claude", join(home, ".claude", "projects")],
     ["codex", join(home, ".codex", "sessions")],
     ["pi", join(home, ".pi", "agent", "sessions")],
     ["commandcode", join(home, ".commandcode", "projects")],
   ]
-  const agents = values.agent
-  const sessions = roots
+  return roots
     .filter(([agent]) => agents === undefined || agents.includes(agent))
     .flatMap(([agent, root]) =>
       walk(root)
@@ -142,13 +128,40 @@ const main = (): void => {
           const raw = readFileSync(path)
           const text = path.endsWith(".zst") ? zstdDecompressSync(raw).toString("utf8") : raw.toString("utf8")
           const session = parseSession(agent, path, text.split("\n"))
-          session.messages = session.messages.filter((m) => Date.parse(m.at) >= sinceMs)
+          session.messages = session.messages.filter((m) => inRange(m.at))
           return session
         }),
     )
     .filter((s) => s.messages.length > 0)
     .sort((a, b) => (a.messages[0]?.at ?? "").localeCompare(b.messages[0]?.at ?? ""))
-  console.log(renderMarkdown(sessions, since, Number(values["max-chars"])))
 }
 
-if (import.meta.main) main()
+// YYYY-MM-DD はローカル時刻のその日の 0 時とする。
+export const parseSince = (value: string): string =>
+  /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00`).toISOString() : value
+
+export const SESSIONS_USAGE = `Usage: ah sessions [--since <date|date-time>] [--until <date|date-time>] [--agent <claude|codex|pi|commandcode>]... [--max-chars <n>]
+  Prints, as Markdown, the messages the user wrote in Claude Code, Codex, Pi and Command Code sessions.
+  A date (YYYY-MM-DD) means 00:00 local time. --since defaults to 24 hours ago; --until is exclusive and defaults to now.`
+
+export const runSessions = (args: string[]): number => {
+  const { values } = parseArgs({
+    args,
+    options: {
+      since: { type: "string" },
+      until: { type: "string" },
+      "max-chars": { type: "string", default: "800" },
+      agent: { type: "string", multiple: true },
+      help: { type: "boolean", short: "h" },
+    },
+  })
+  if (values.help === true) {
+    console.log(SESSIONS_USAGE)
+    return 0
+  }
+  const since = values.since === undefined ? new Date(Date.now() - DEFAULT_HOURS * 60 * 60 * 1000).toISOString() : parseSince(values.since)
+  const until = values.until === undefined ? undefined : parseSince(values.until)
+  const sessions = collectSessions({ since, until, agents: values.agent })
+  console.log(renderMarkdown(sessions, until === undefined ? since : `${since} until ${until}`, Number(values["max-chars"])))
+  return 0
+}
