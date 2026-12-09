@@ -1,7 +1,7 @@
 ---
 name: daily-planning
 description: 1 日の始まりに、前日までの行動を記録し、その日の計画を本人と立てるときに使う。
-model-invocable: true
+model-invocable: false
 command: true
 ---
 
