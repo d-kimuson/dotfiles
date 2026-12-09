@@ -5,7 +5,7 @@ description: プロジェクトの初期構成をセットアップする
 
 # Initialize project
 
-Set up a new project from scratch using the recommended patterns in `~/.agents/skills/legacy-harness/references/shared/recommended-patterns/`. Read its `README.md` for the pattern index and template file conventions.
+Set up a new project from scratch using the recommended patterns in `../../references/shared/recommended-patterns/`. Read its `README.md` for the pattern index and template file conventions.
 
 ## Step 1: Gather Requirements
 
@@ -58,7 +58,7 @@ Do not perform the setup directly in the main agent. The main agent is responsib
 
 Instruct each subagent to report every point where the pattern did not apply as written: missing or misplaced template files, changed commands or package APIs, deprecated tools, and fixes needed to make the result pass verification.
 
-For each pattern, instruct the subagent to read its `index.md` for detailed instructions, then copy and customize template files. Provide the path explicitly, e.g. `~/.agents/skills/legacy-harness/references/shared/recommended-patterns/project-code/index.md`. Pass selected options explicitly (for example `tanstack-start mode=prerender`).
+For each pattern, instruct the subagent to read its `index.md` for detailed instructions, then copy and customize template files. Provide the absolute path explicitly, e.g. the absolute path of `../../references/shared/recommended-patterns/project-code/index.md`. Pass selected options explicitly (for example `tanstack-start mode=prerender`).
 
 ### Tier 1: Platform
 
@@ -113,4 +113,4 @@ Adapt commands to the actual project setup.
 
 ## Step 4: Update the Patterns
 
-Fix the patterns under `~/.agents/skills/legacy-harness/references/shared/recommended-patterns/` for every deviation reported in Step 2 or found in Step 3, so the next run applies cleanly. Update both `template/` and `index.md`, and keep the project-specific customizations out of them.
+Fix the patterns under `../../references/shared/recommended-patterns/` for every deviation reported in Step 2 or found in Step 3, so the next run applies cleanly. Update both `template/` and `index.md`, and keep the project-specific customizations out of them.

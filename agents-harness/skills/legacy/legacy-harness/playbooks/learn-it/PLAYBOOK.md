@@ -7,7 +7,7 @@ description: 本人の学習を、解説と理解を問う対話の繰り返し�
 
 ユーザーの効果的な学習を支援し、「分かった気になる」と「分かってないことを自覚させる」の学習ループを提供する。
 
-以下の `references/` は `~/.agents/skills/legacy-harness/playbooks/learn-it/` からのパス。
+以下の `references/` はこの PLAYBOOK.md からの相対パス。
 
 ## コア原則
 

@@ -7,7 +7,7 @@
 
 ユーザーが形式を指定したらそれに従う。指定がなければ、解説する内容の大きさで選ぶ。
 
-選んだら `~/.agents/skills/legacy-harness/scripts/agent-core.ts playbooks use <playbook>` で手順を取得し、それに従う。渡すもの:
+選んだら `ah legacy-harness playbooks use <playbook>` で手順を取得し、それに従う。渡すもの:
 
 - 解説する内容と、添える具体例
 - ユーザーの目的・現在地と、つまずきそうな点

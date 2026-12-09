@@ -7,7 +7,7 @@ description: npm パッケージを trusted publishing で公開する仕組み�
 
 Publish an npm package from a signed `v<version>` tag through GitHub Actions with Trusted Publishing (OIDC), with no npm token anywhere. A dependency audit gates every release, and a project `release` skill runs the flow.
 
-Templates are under `~/.agents/skills/legacy-harness/playbooks/configure-npm-trusted-publishing/references/template/`; `template/<path>` is copied to `<path>` in the repository.
+Templates are under `references/template/` (relative to this PLAYBOOK.md); `template/<path>` is copied to `<path>` in the repository.
 
 ## Step 1: Inspect the project
 

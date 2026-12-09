@@ -1,10 +1,10 @@
 # agent-core
 
-`agent-core.ts` は Node の type stripping で動く、依存のない CLI。実装は `agent-core/`、テストは `*.test.ts`。
+`ah legacy-harness` (`agent-core/cli.ts`) は Node の type stripping で動く、依存のない CLI。実装は `agent-core/`、テストは `*.test.ts`。
 
 ```sh
-node .agents/skills/legacy-harness/scripts/agent-core.ts --root . <command>   # 開発中。本番は ~/.agents/skills/legacy-harness/scripts/agent-core.ts
-node --test .agents/skills/legacy-harness/scripts
+pnpm ah legacy-harness --root . <command>   # 開発中。本番は ah legacy-harness
+node --test skills/legacy/legacy-harness/scripts
 node_modules/.bin/tsc -p . --noEmit
 ```
 

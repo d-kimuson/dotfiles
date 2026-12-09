@@ -7,7 +7,7 @@ description: 複数の概念とその関係を、ずんだもんと四国めた�
 
 台本 (JSON) を書いて `scripts/video` を実行すると、ずんだもん (聞き手) と四国めたん (解説役) が掛け合う解説動画と、それを再生するプレイヤーページができる。描画は motion-kit (`@kimuson/motion-kit`)、音声は VOICEVOX で、仕組みは `scripts/` が受け持つ。Agent は台本を書くことに集中する。
 
-以下の `references/`・`scripts/` は `~/.agents/skills/legacy-harness/playbooks/explainer-video/` からのパス。
+以下の `references/`・`scripts/` はこの PLAYBOOK.md からの相対パス。
 
 Agent の仕事は **調べる → 台本を書く → 確認して生成する → 公開する** の 4 つ。途中でユーザーに確認しない。
 

@@ -7,7 +7,7 @@ description: 前回以降の Slack や社内ドキュメントの変化を拾い
 
 前回の catchup 以降の情報源の変化を拾い、Context Store に蓄え、本人が読むダイジェストを作る。
 
-Context ディレクトリの選び方とファイルは `~/.agents/skills/legacy-harness/references/contexts.md` に従う。
+Context ディレクトリの選び方とファイルは `../../references/contexts.md` に従う。
 
 1. 期間を決める。引数で指定があればそれに従う。なければ前回の実行日 (`catchups/` の最新の日付) から今日まで、ただし最大 2 週間。
 2. `RESOURCES.md` の情報源を読む。ファイルがない、または本人が新しい情報源を挙げたら、本人に聞いて追記してから読む。読むツールがない情報源は飛ばし、ダイジェストの末尾に挙げる。

@@ -7,7 +7,7 @@ description: リポジトリにコーディングエージェント向けのハ�
 
 Bring a coding agent harness into a repository from the `agent-harness` recommended pattern, filling in every project-specific point from what the repository shows.
 
-Paths in this playbook are relative to `~/.agents/skills/legacy-harness/playbooks/configure-harness/`, except the pattern, which is `~/.agents/skills/legacy-harness/references/shared/recommended-patterns/agent-harness/`.
+Paths in this playbook are relative to this PLAYBOOK.md, except the pattern, which is `../../references/shared/recommended-patterns/agent-harness/`.
 
 ## Pattern
 

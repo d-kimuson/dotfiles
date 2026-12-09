@@ -19,8 +19,8 @@ Agent 用の Prompt を書く場合のガイドライン
 - 標準化された Skill と同様の内部構造を採用した playbooks/principles を利用する
 
 ```
-~/.agents/skills/
-~/.agents/skills/legacy-harness/{playbooks,principles}/
+agents-harness/skills/{group}/
+agents-harness/skills/legacy/legacy-harness/{playbooks,principles}/
   ${name}/
     references/
     scripts/
@@ -47,7 +47,7 @@ Agent 用の Prompt を書く場合のガイドライン
 
 ## prompts
 
-- `~/.agents/skills/legacy-harness/prompts/${name}.md` に置く。frontmatter と短い指示だけを持ち、手順の本体は playbook などに置いて参照する
+- `agents-harness/skills/legacy/legacy-harness/prompts/${name}.md` に置く。frontmatter と短い指示だけを持ち、手順の本体は playbook などに置いて参照する
 - CLI の commands には配らず、`/legacy-harness ${name} [引数...]` で呼ぶ
 - 本文の末尾は次のブロックで終える。引数は `$ARGUMENTS` として末尾に 1 回だけ置き、本文の途中では参照しない
 

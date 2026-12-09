@@ -7,7 +7,7 @@ description: サードパーティライセンスの一覧生成とチェック�
 
 Generate `THIRD_PARTY_LICENSES.md` from a package's production dependencies, commit it, and fail CI when a dependency's license is outside the allowlist or the committed file is stale. How an app serves the file is out of scope.
 
-Templates are under `~/.agents/skills/legacy-harness/playbooks/configure-third-party-license-check/references/template/`; `template/<path>` is copied to `<path>` in the package.
+Templates are under `references/template/` (relative to this PLAYBOOK.md); `template/<path>` is copied to `<path>` in the package.
 
 ## Step 1: Inspect the project
 
