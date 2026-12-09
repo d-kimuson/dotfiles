@@ -284,6 +284,233 @@
   .pd-log li:first-child {
     border-top: 0;
   }
+
+  /* ---- 外部サービスの印 (Links と Chat で共通) ---- */
+  .pd-source {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    min-width: 28px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: var(--dpk-radius-xs);
+    font-size: var(--dpk-text-xs);
+    font-weight: 600;
+    background: var(--dpk-paper-inset);
+    color: var(--dpk-ink-soft);
+  }
+  .pd-source[data-tone="blue"] { background: var(--dpk-blue-soft); color: var(--dpk-blue); }
+  .pd-source[data-tone="amber"] { background: var(--dpk-amber-soft); color: var(--dpk-amber); }
+  .pd-source[data-tone="green"] { background: var(--dpk-green-soft); color: var(--dpk-green); }
+  .pd-source[data-tone="violet"] { background: var(--dpk-violet-soft); color: var(--dpk-violet); }
+  .pd-source[data-tone="red"] { background: var(--dpk-red-soft); color: var(--dpk-red); }
+  .pd-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .pd-chip {
+    padding: 2px 10px;
+    border: 1px solid var(--dpk-rule);
+    border-radius: 999px;
+    background: var(--dpk-paper-raised);
+    color: var(--dpk-ink-soft);
+    font: inherit;
+    font-size: var(--dpk-text-xs);
+    cursor: pointer;
+  }
+  .pd-chip[aria-pressed="true"] {
+    border-color: var(--dpk-accent);
+    background: var(--dpk-accent-soft);
+    color: var(--dpk-accent);
+  }
+  .pd-open {
+    color: var(--dpk-accent);
+    font-size: var(--dpk-text-xs);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .pd-open:hover {
+    text-decoration: underline;
+  }
+
+  /* ---- Links のページ ---- */
+  #links,
+  #chat {
+    padding-right: 56px; /* kit のフローティングメニューと重ねない */
+  }
+  .pd-day {
+    margin: 20px 0 8px;
+    font-size: var(--dpk-text-xs);
+    font-weight: 600;
+    color: var(--dpk-ink-faint);
+  }
+  .pd-links {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--dpk-rule);
+    border-radius: var(--dpk-radius-lg);
+    background: var(--dpk-paper-raised);
+    overflow: hidden;
+  }
+  .pd-links li + li {
+    border-top: 1px solid var(--dpk-rule);
+  }
+  .pd-link-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0 12px;
+    padding: 10px 16px;
+    color: inherit;
+    text-decoration: none;
+  }
+  .pd-link-row:hover {
+    background: var(--dpk-paper-inset);
+  }
+  .pd-link-row:hover .pd-title {
+    color: var(--dpk-accent);
+  }
+  .pd-role {
+    flex: none;
+  }
+
+  /* ---- Chat のページ ---- */
+  .pd-chat {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+    height: calc(100vh - 160px);
+    min-height: 420px;
+    border: 1px solid var(--dpk-rule);
+    border-radius: var(--dpk-radius-lg);
+    background: var(--dpk-paper-raised);
+    overflow: hidden;
+  }
+  .pd-rooms {
+    list-style: none;
+    margin: 0;
+    padding: 4px 0;
+    border-right: 1px solid var(--dpk-rule);
+    overflow-y: auto;
+  }
+  .pd-room {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 2px 8px;
+    width: 100%;
+    padding: 8px 12px;
+    border: 0;
+    background: none;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .pd-room:hover {
+    background: var(--dpk-paper-inset);
+  }
+  .pd-room[aria-current="true"] {
+    background: var(--dpk-accent-soft);
+  }
+  .pd-room-name {
+    color: var(--dpk-ink);
+    font-size: var(--dpk-text-sm);
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pd-room-last {
+    grid-column: 2;
+    color: var(--dpk-ink-faint);
+    font-size: var(--dpk-text-xs);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pd-thread {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .pd-thread-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--dpk-rule);
+    font-weight: 600;
+    color: var(--dpk-ink);
+  }
+  .pd-messages {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0;
+    padding: 16px;
+    list-style: none;
+    overflow-y: auto;
+  }
+  .pd-msg {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    max-width: min(560px, 85%);
+  }
+  .pd-msg[data-mine="true"] {
+    align-self: flex-end;
+    align-items: flex-end;
+  }
+  .pd-msg-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 4px 3px;
+    font-size: var(--dpk-text-xs);
+    color: var(--dpk-ink-faint);
+  }
+  .pd-msg-author {
+    color: var(--dpk-ink-soft);
+    font-weight: 600;
+  }
+  .pd-bubble {
+    padding: 8px 12px;
+    border-radius: 14px 14px 14px 4px;
+    background: var(--dpk-paper-inset);
+    color: var(--dpk-ink);
+    font-size: var(--dpk-text-sm);
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .pd-msg[data-mine="true"] .pd-bubble {
+    border-radius: 14px 14px 4px 14px;
+    background: var(--dpk-accent-soft);
+  }
+  .pd-msg-foot {
+    display: flex;
+    gap: 10px;
+    margin: 3px 4px 0;
+  }
+  @media (max-width: 720px) {
+    .pd-chat {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+    .pd-rooms {
+      display: flex;
+      max-height: none;
+      border-right: 0;
+      border-bottom: 1px solid var(--dpk-rule);
+      overflow-x: auto;
+    }
+    .pd-room {
+      width: auto;
+      min-width: 160px;
+    }
+  }
 </style>
 </head>
 <body>
@@ -302,10 +529,26 @@
       <div slot="main" id="sessions"></div>
     </dpk-view-plain>
   </dpk-page>
+
+  <dpk-page name="links" label="Links">
+    <dpk-view-plain>
+      <script type="application/json">{ "title": "Links" }</script>
+      <div slot="main" id="links"></div>
+    </dpk-view-plain>
+  </dpk-page>
+
+  <dpk-page name="chat" label="Chat">
+    <dpk-view-plain>
+      <script type="application/json">{ "title": "Chat" }</script>
+      <div slot="main" id="chat"></div>
+    </dpk-view-plain>
+  </dpk-page>
 </dpk-app>
 
 <!--
-  ダッシュボードのデータは、この要素の中にだけ JSON Lines (1 行 1 件、kind は task か session) で置く。
+  ダッシュボードのデータは、この要素の中にだけ JSON Lines (1 行 1 件、kind は task・session・link・message) で置く。
+  link は自分が関わったドキュメント、message は自分が関わったメッセージで、どちらも url で元のサービスを開く。
+  message は source と room (チャンネルやスレッドの名前) の組で会話にまとめ、mine が true なら自分の発言とする。
   ホストに上げた後は、ah dashboard が出す行単位の置き換えで更新する。行の並びは新しいものが上。
   タスクとセッションの対応は session の taskId と parentSessionId だけが持つ。
   カードの担当 (要確認・エージェント・自分) は保存せず、列とセッションの状態から導く。
@@ -326,6 +569,18 @@
 {"kind":"task","id":"local-llm-bench","number":5,"title":"ローカル LLM の新しいモデルを計測する","description":"","column":"todo","today":true,"tags":["local-llm"],"start":null,"due":null,"links":[],"log":[]}
 {"kind":"task","id":"zsh-review","number":6,"title":"zsh の起動時間を見直す","description":"","column":"todo","today":false,"tags":["dotfiles"],"start":"2026-12-15","due":null,"links":[],"log":[]}
 {"kind":"task","id":"gpu-choice","number":7,"title":"ローカル LLM 用の GPU を選ぶ","description":"候補は 2 つまで絞った。予算を決めるまで進めない。","column":"human","today":false,"tags":["local-llm"],"start":null,"due":null,"links":[],"log":[]}
+{"kind":"link","id":"gdoc:1aB2cD","url":"https://docs.google.com/document/d/1aB2cD/edit","title":"ダッシュボードの情報設計メモ","source":"google-docs","role":"author","taskId":"ah-dashboard","at":"2026-12-08T09:10:00+09:00"}
+{"kind":"link","id":"github:example/dotfiles#42","url":"https://github.com/example/dotfiles/pull/42","title":"feat(agents-harness): personal dashboard","source":"github","role":"author","taskId":"ah-dashboard","at":"2026-12-08T08:40:00+09:00"}
+{"kind":"link","id":"claude-docs:9f8e","url":"https://claude.ai/artifact/9f8e","title":"Antigravity CLI の quota 調査","source":"claude-docs","role":"edit","taskId":null,"at":"2026-12-08T07:30:00+09:00"}
+{"kind":"link","id":"gsheet:3eF4","url":"https://docs.google.com/spreadsheets/d/3eF4/edit","title":"GPU 比較表","source":"google-sheets","role":"comment","taskId":"gpu-choice","at":"2026-12-07T21:15:00+09:00"}
+{"kind":"link","id":"github:example/generic-env#7","url":"https://github.com/example/generic-env/pull/7","title":"docs: abstract user scope in README","source":"github","role":"review","taskId":"readme-cleanup","at":"2026-12-07T18:00:00+09:00"}
+{"kind":"link","id":"notion:5a6b","url":"https://www.notion.so/5a6b","title":"11 月の経費メモ","source":"notion","role":"view","taskId":"tax-receipts","at":"2026-12-05T12:00:00+09:00"}
+{"kind":"message","id":"slack:C01/1733620000.1","url":"https://example.slack.com/archives/C01/p1733620000000100","source":"slack","room":"#dev-dotfiles","author":"tanaka","mine":false,"text":"ダッシュボードの Kanban、担当の色分けがわかりやすいですね。要確認だけ通知できたりしますか？","taskId":"ah-dashboard","at":"2026-12-08T09:05:00+09:00"}
+{"kind":"message","id":"slack:C01/1733620300.2","url":"https://example.slack.com/archives/C01/p1733620300000200","source":"slack","room":"#dev-dotfiles","author":"自分","mine":true,"text":"今は見た目だけです。通知は ah dashboard 側でやるか検討します","taskId":"ah-dashboard","at":"2026-12-08T09:12:00+09:00"}
+{"kind":"message","id":"slack:C01/1733620900.3","url":"https://example.slack.com/archives/C01/p1733620900000300","source":"slack","room":"#dev-dotfiles","author":"tanaka","mine":false,"text":"了解です 🙏","taskId":"ah-dashboard","at":"2026-12-08T09:20:00+09:00"}
+{"kind":"message","id":"github:example/generic-env#7/c1","url":"https://github.com/example/generic-env/pull/7#issuecomment-1","source":"github","room":"generic-env#7","author":"suzuki","mine":false,"text":"ユーザースコープの節、例を 1 つ足してもらえると読みやすいです。","taskId":"readme-cleanup","at":"2026-12-07T19:30:00+09:00"}
+{"kind":"message","id":"github:example/generic-env#7/c2","url":"https://github.com/example/generic-env/pull/7#issuecomment-2","source":"github","room":"generic-env#7","author":"自分","mine":true,"text":"足しました。確認お願いします","taskId":"readme-cleanup","at":"2026-12-07T20:10:00+09:00"}
+{"kind":"message","id":"gmail:18c2","url":"https://mail.google.com/mail/u/0/#inbox/18c2","source":"gmail","room":"GPU の見積もり","author":"shop@example.com","mine":false,"text":"お見積もりの件、2 構成分を添付しました。ご確認ください。","taskId":"gpu-choice","at":"2026-12-07T16:00:00+09:00"}
 {"kind":"task","id":"old-task","number":8,"title":"アーカイブ済みのタスク","description":"","column":"archived","today":false,"tags":[],"start":null,"due":null,"links":[],"log":[]}
 </script>
 
@@ -358,8 +613,25 @@
     return {
       tasks: records.filter((r) => r.kind === "task"),
       sessions: records.filter((r) => r.kind === "session"),
+      links: records.filter((r) => r.kind === "link"),
+      messages: records.filter((r) => r.kind === "message"),
     };
   }
+
+  // 外部サービスの表示名と色。ここにないサービスは source の値をそのまま出す。
+  const SOURCES = {
+    "google-docs": { label: "Docs", tone: "blue" },
+    "google-sheets": { label: "Sheets", tone: "green" },
+    "google-slides": { label: "Slides", tone: "amber" },
+    "claude-docs": { label: "Claude", tone: "amber" },
+    notion: { label: "Notion" },
+    github: { label: "GitHub", tone: "violet" },
+    figma: { label: "Figma", tone: "red" },
+    slack: { label: "Slack", tone: "violet" },
+    gmail: { label: "Gmail", tone: "red" },
+  };
+  // link の role: 自分がそのドキュメントにどう関わったか
+  const ROLES = { author: "作成", edit: "編集", review: "レビュー", comment: "コメント", view: "閲覧" };
 
   // ---- 表示用の小さな関数 ----
 
@@ -621,6 +893,173 @@
     );
   }
 
+  // ---- Links と Chat で共通の部品 ----
+
+  const sourceMark = (source) =>
+    h("span", { class: "pd-source", "data-tone": SOURCES[source]?.tone }, SOURCES[source]?.label ?? source);
+  const openLink = (url, label = "開く ↗") => h("a", { class: "pd-open", href: url, target: "_blank", rel: "noopener" }, label);
+  const taskLink = (taskId, idx) => {
+    const task = taskId ? idx.tasks.get(taskId) : null;
+    if (!task || !COLUMNS.some((c) => c.id === task.column)) return null;
+    // Links の行は a 要素なので、ボタンのクリックでリンクを開かないよう止める
+    const onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      openTask(task.id);
+    };
+    return h("button", { class: "pd-link", onclick }, `TASK-${task.number}`);
+  };
+  const dayLabel = (iso) => {
+    const d = new Date(iso);
+    const today = new Date();
+    const diff = Math.round((new Date(today.toDateString()) - new Date(d.toDateString())) / 86400000);
+    if (diff === 0) return "今日";
+    if (diff === 1) return "昨日";
+    return `${d.getMonth() + 1}/${d.getDate()}`;
+  };
+  // 選択中の source だけを表示するチップ。null はすべて。
+  function sourceChips(sources, current, onSelect) {
+    return h(
+      "div",
+      { class: "pd-chips" },
+      [null, ...sources].map((s) =>
+        h("button", { class: "pd-chip", "aria-pressed": String(current === s), onclick: () => onSelect(s) }, s ? (SOURCES[s]?.label ?? s) : "すべて"),
+      ),
+    );
+  }
+
+  // ---- Links のページ ----
+
+  let linkSource = null;
+
+  function renderLinksPage(data, idx) {
+    const root = document.getElementById("links");
+    const sources = [...new Set(data.links.map((l) => l.source))];
+    const list = data.links.filter((l) => !linkSource || l.source === linkSource).sort((a, b) => b.at.localeCompare(a.at));
+    const days = new Map();
+    for (const l of list) {
+      const day = dayLabel(l.at);
+      if (!days.has(day)) days.set(day, []);
+      days.get(day).push(l);
+    }
+    const toolbar = h(
+      "div",
+      { class: "pd-toolbar" },
+      sourceChips(sources, linkSource, (s) => {
+        linkSource = s;
+        renderLinksPage(data, idx);
+      }),
+    );
+    const sections = [...days.entries()].flatMap(([day, items]) => [
+      h("h3", { class: "pd-day" }, day),
+      h(
+        "ul",
+        { class: "pd-links" },
+        items.map((l) =>
+          h(
+            "li",
+            {},
+            h(
+              "a",
+              { class: "pd-link-row", href: l.url, target: "_blank", rel: "noopener" },
+              sourceMark(l.source),
+              h(
+                "span",
+                { class: "pd-text" },
+                h("span", { class: "pd-title" }, l.title),
+                h(
+                  "span",
+                  { class: "pd-meta" },
+                  h("span", { class: "pd-runtime pd-role" }, ROLES[l.role] ?? l.role),
+                  h("span", { class: "pd-cwd" }, new URL(l.url).host),
+                  taskLink(l.taskId, idx),
+                ),
+              ),
+              h("span", { class: "pd-when" }, ago(l.at)),
+            ),
+          ),
+        ),
+      ),
+    ]);
+    root.replaceChildren(toolbar, ...(sections.length > 0 ? sections : [h("p", { class: "pd-muted" }, "表示するリンクはない。")]));
+  }
+
+  // ---- Chat のページ ----
+
+  let currentRoom = null;
+  const roomKey = (m) => `${m.source}\u0000${m.room}`;
+
+  function renderChatPage(data, idx) {
+    const root = document.getElementById("chat");
+    const rooms = new Map();
+    for (const m of [...data.messages].sort((a, b) => a.at.localeCompare(b.at))) {
+      const key = roomKey(m);
+      if (!rooms.has(key)) rooms.set(key, { key, source: m.source, room: m.room, messages: [] });
+      rooms.get(key).messages.push(m);
+    }
+    const ordered = [...rooms.values()].sort((a, b) => b.messages.at(-1).at.localeCompare(a.messages.at(-1).at));
+    if (ordered.length === 0) {
+      root.replaceChildren(h("p", { class: "pd-muted" }, "表示するメッセージはない。"));
+      return;
+    }
+    if (!rooms.has(currentRoom)) currentRoom = ordered[0].key;
+    const room = rooms.get(currentRoom);
+
+    const roomList = h(
+      "ul",
+      { class: "pd-rooms" },
+      ordered.map((r) => {
+        const last = r.messages.at(-1);
+        return h(
+          "li",
+          {},
+          h(
+            "button",
+            {
+              class: "pd-room",
+              "aria-current": String(r.key === currentRoom),
+              onclick: () => {
+                currentRoom = r.key;
+                renderChatPage(data, idx);
+              },
+            },
+            sourceMark(r.source),
+            h("span", { class: "pd-room-name" }, r.room),
+            h("span", { class: "pd-room-last" }, `${last.mine ? "自分" : last.author}: ${last.text}`),
+          ),
+        );
+      }),
+    );
+
+    const messages = h(
+      "ol",
+      { class: "pd-messages" },
+      room.messages.map((m) =>
+        h(
+          "li",
+          { class: "pd-msg", "data-mine": String(Boolean(m.mine)) },
+          h(
+            "div",
+            { class: "pd-msg-meta" },
+            !m.mine && h("span", { class: "pd-msg-author" }, m.author),
+            h("span", {}, dateTime(m.at)),
+          ),
+          h("div", { class: "pd-bubble" }, m.text),
+          h("div", { class: "pd-msg-foot" }, openLink(m.url), taskLink(m.taskId, idx)),
+        ),
+      ),
+    );
+
+    const thread = h(
+      "section",
+      { class: "pd-thread" },
+      h("div", { class: "pd-thread-head" }, sourceMark(room.source), room.room, h("span", { style: "margin-left:auto" }, openLink(room.messages.at(-1).url, "最新を開く ↗"))),
+      messages,
+    );
+    root.replaceChildren(h("div", { class: "pd-chat" }, roomList, thread));
+    messages.scrollTop = messages.scrollHeight;
+  }
+
   // ---- タスクのパネル ----
 
   function renderTaskPanel(data, idx, taskId) {
@@ -712,6 +1151,8 @@
   const idx = index(data);
   setBaseData(board, toKanban(data, idx));
   renderSessionsPage(data, idx);
+  renderLinksPage(data, idx);
+  renderChatPage(data, idx);
   renderTaskPanel(data, idx, null);
   await import("https://cdn.jsdelivr.net/npm/dev-process-kit@0.5.2/dist/index.js");
   await highlightReviewCards(board, data.tasks.filter((t) => ownerOf(t, idx) === "review").map((t) => t.id));
