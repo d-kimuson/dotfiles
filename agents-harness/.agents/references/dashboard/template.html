@@ -340,6 +340,17 @@
   #chat {
     padding-right: 56px; /* kit のフローティングメニューと重ねない */
   }
+  .pd-goal {
+    margin: 4px 0 24px;
+    font-size: var(--dpk-text-lg, 1.25rem);
+    font-weight: 600;
+    line-height: 1.6;
+  }
+  .pd-step-task {
+    display: block;
+    color: var(--dpk-ink-faint);
+    font-size: var(--dpk-text-xs);
+  }
   .pd-day {
     margin: 20px 0 8px;
     font-size: var(--dpk-text-xs);
@@ -517,6 +528,13 @@
 <dpk-app lang="ja" storage-key="personal-dashboard" page-nav="sidebar">
   <script type="application/json">{ "title": "パーソナルダッシュボード" }</script>
 
+  <dpk-page name="overview" label="Overview">
+    <dpk-view-plain>
+      <script type="application/json">{ "title": "Overview" }</script>
+      <div slot="main" id="overview"></div>
+    </dpk-view-plain>
+  </dpk-page>
+
   <dpk-page name="tasks" label="タスク" id="tasks-page">
     <dpk-board-kanban id="tasks" heading="タスク"></dpk-board-kanban>
     <dpk-panel-section slot="panel" name="task-sessions" label="セッション" id="task-sessions"></dpk-panel-section>
@@ -546,7 +564,8 @@
 </dpk-app>
 
 <!--
-  ダッシュボードのデータは、この要素の中にだけ JSON Lines (1 行 1 件、kind は task・session・link・message) で置く。
+  ダッシュボードのデータは、この要素の中にだけ JSON Lines (1 行 1 件、kind は plan・task・session・link・message) で置く。
+  plan は 1 日の計画で、goal (その日のゴールを 1 文) と steps (after に先に終える step の id、critical にクリティカルパスか) を持つ。
   link は自分が関わったドキュメント、message は自分が関わったメッセージで、どちらも url で元のサービスを開く。
   message は source と room (チャンネルやスレッドの名前) の組で会話にまとめ、mine が true なら自分の発言とする。
   ホストに上げた後は、ah dashboard が出す行単位の置き換えで更新する。行の並びは新しいものが上。
@@ -562,6 +581,7 @@
 {"kind":"session","id":"pi:8c41aa02","runtime":"pi","model":"opencode-go/deepseek-v4.1-flash","repo":"d-kimuson/claude-code-generic-env","cwd":"~/repos/claude-code-generic-env/readme-abstract-user-scope","title":"README のユーザースコープの節を書き直す","status":"waiting","taskId":"readme-cleanup","parentSessionId":null,"startedAt":"2026-12-08T07:00:00+09:00","updatedAt":"2026-12-08T07:40:00+09:00"}
 {"kind":"session","id":"claude-code:session_01HqWeb","runtime":"claude-code","model":"claude-sonnet-5-5","repo":"d-kimuson/dotfiles","cwd":"/workspace/dotfiles","title":"orca transport の手順を検証する","status":"done","taskId":"orca-transport","parentSessionId":null,"startedAt":"2026-12-07T20:00:00+09:00","updatedAt":"2026-12-07T22:00:00+09:00"}
 {"kind":"session","id":"claude-code:5b2e9f10","runtime":"claude-code","model":"claude-haiku-5-5","repo":null,"cwd":"~","title":"zsh の補完が遅い原因を調べる","status":"active","taskId":null,"parentSessionId":null,"startedAt":"2026-12-08T09:00:00+09:00","updatedAt":"2026-12-08T09:28:00+09:00"}
+{"kind":"plan","id":"2026-12-08","date":"2026-12-08","goal":"ダッシュボードの作り直しを PR のレビューに出せる状態にする","steps":[{"id":"template","title":"テンプレートを仕上げる","taskId":"ah-dashboard","after":[],"critical":true},{"id":"review","title":"差分のレビューを受ける","taskId":"ah-dashboard","after":["template"],"critical":true},{"id":"receipts","title":"領収書を整理する","taskId":"tax-receipts","after":[],"critical":false},{"id":"pr","title":"PR を出す","taskId":"ah-dashboard","after":["review"],"critical":true},{"id":"bench","title":"新しいモデルの計測を流す","taskId":"local-llm-bench","after":[],"critical":false}]}
 {"kind":"task","id":"ah-dashboard","number":1,"title":"パーソナルダッシュボードを作り直す","description":"セッションの登録とタスクの Kanban を 1 つのページにまとめる。","column":"doing","today":false,"tags":["dotfiles"],"start":null,"due":"2026-12-12","links":[{"url":"https://github.com/example/dotfiles/pull/42","label":"PR #42"}],"log":[{"at":"2026-12-08 08:10","author":"claude-code","text":"テンプレートの構成を決めた"},{"at":"2026-12-08 09:20","author":"本人","text":"dev-process-kit の最新版を使う"}]}
 {"kind":"task","id":"orca-transport","number":2,"title":"orca transport のコマンド例を整える","description":"","column":"done","today":false,"tags":["dotfiles"],"start":null,"due":null,"links":[],"log":[{"at":"2026-12-07 22:00","author":"claude-code","text":"3 パターンを pi で検証して完了"}]}
 {"kind":"task","id":"readme-cleanup","number":3,"title":"generic-env の README を整理する","description":"ユーザースコープの説明を抽象化する。","column":"human","today":false,"tags":["generic-env"],"start":null,"due":null,"links":[],"log":[{"at":"2026-12-08 07:40","author":"pi","text":"書き直しを終えた。レビュー待ち"}]}
@@ -615,6 +635,7 @@
       sessions: records.filter((r) => r.kind === "session"),
       links: records.filter((r) => r.kind === "link"),
       messages: records.filter((r) => r.kind === "message"),
+      plans: records.filter((r) => r.kind === "plan"),
     };
   }
 
@@ -928,6 +949,46 @@
     );
   }
 
+  // ---- Overview のページ ----
+
+  // 最新の日の計画を、ゴールの 1 文と step の依存関係の図で示す。クリティカルパスの step と線を強調する。
+  function renderOverviewPage(data, idx) {
+    const root = document.getElementById("overview");
+    const plan = [...data.plans].sort((a, b) => b.date.localeCompare(a.date))[0];
+    if (!plan) {
+      root.replaceChildren(h("p", { class: "pd-muted" }, "計画はまだない。"));
+      return;
+    }
+    const steps = new Map(plan.steps.map((s) => [s.id, s]));
+    const node = (s) =>
+      h(
+        "dpk-diagram-node",
+        { id: `step-${s.id}`, tone: s.critical ? "accent" : "neutral" },
+        s.title,
+        idx.tasks.has(s.taskId) ? h("span", { class: "pd-step-task" }, `TASK-${idx.tasks.get(s.taskId).number}`) : null,
+      );
+    const edges = plan.steps.flatMap((s) =>
+      (s.after ?? [])
+        .filter((from) => steps.has(from))
+        .map((from) =>
+          h("dpk-diagram-edge", {
+            id: `edge-${from}-${s.id}`,
+            from: `step-${from}`,
+            to: `step-${s.id}`,
+            tone: s.critical && steps.get(from).critical ? "accent" : "neutral",
+            emphasis: s.critical && steps.get(from).critical,
+          }),
+        ),
+    );
+    const diagram = h("dpk-diagram", { id: `plan-${plan.date}`, label: `${plan.date} の進め方` }, plan.steps.map(node), edges);
+    diagram.addEventListener("dpk-diagram-select", (e) => {
+      const sel = e.detail.selection;
+      const step = sel && sel.kind === "node" ? steps.get(sel.id.slice("step-".length)) : null;
+      if (step && idx.tasks.has(step.taskId)) openTask(step.taskId);
+    });
+    root.replaceChildren(h("h3", { class: "pd-day" }, plan.date), h("p", { class: "pd-goal" }, plan.goal), diagram);
+  }
+
   // ---- Links のページ ----
 
   let linkSource = null;
@@ -1150,6 +1211,7 @@
   const data = loadData();
   const idx = index(data);
   setBaseData(board, toKanban(data, idx));
+  renderOverviewPage(data, idx);
   renderSessionsPage(data, idx);
   renderLinksPage(data, idx);
   renderChatPage(data, idx);

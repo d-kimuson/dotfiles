@@ -23,7 +23,10 @@ import {
 } from './skills.ts'
 import { formatSubscriptionsText, loadSubscriptions } from './subscriptions.ts'
 import {
+  applyLinesToDocument,
   applySessionToDocument,
+  DATA_ANCHOR,
+  recordLines,
   detectRepo,
   getDashboardUrl,
   loadSessionState,
@@ -51,6 +54,7 @@ Usage:
   ah sessions [--since <date>] [--until <date>] [--agent <name>]...
   ah dashboard session [<runtime>:<session-id>] [--title <title>] [--status active|waiting|done]
                          [--task <task-id>] [--parent <session-id>] [--model <model>] [--repo <owner/name>] [--cwd <path>] [--file <path>]
+  ah dashboard put <records.jsonl> [--file <path>]
   ah handoff new [<session-id>]
   ah subscriptions [provider] [--json]
   ah doctor
@@ -260,6 +264,20 @@ const DASHBOARD_SESSION_USAGE = `Usage: ah dashboard session [<runtime>:<session
   - The host can only overwrite the whole document: save the document to a local file, run this command
     again with --file <path> to update the file in place, and overwrite the document with the file.`
 
+const DASHBOARD_PUT_USAGE = `Usage: ah dashboard put <records.jsonl> [--file <path>]
+  Validates plan, task, link and message records (one JSON object per line) and prints the url of the
+  dashboard document with each record as a document line. Fields:
+    plan:    date (YYYY-MM-DD), goal (one sentence), steps [{id, title, taskId?, after? [step ids], critical?}]
+    task:    id, number, title, column (todo|doing|human|done|archived), description?, today?, tags?, start?, due?,
+             links? [{url, label}], log? [{at, author, text}]
+    link:    id, url, title, source, role (author|edit|review|comment|view), taskId?, at (ISO 8601)
+    message: id, url, source, room, author, mine, text, taskId?, at (ISO 8601)
+  A plan's id is its date. Update the document in one of two ways:
+  - The host can replace text in the document: for each line, replace the document line with the same kind
+    and id. Insert the remaining lines right after anchor (replace anchor with anchor followed by the lines).
+  - The host can only overwrite the whole document: save the document to a local file, run this command
+    with --file <path> to update the file in place, and overwrite the document with the file.`
+
 const HANDOFF_USAGE = `Usage: ah handoff new [<session-id>]
   <session-id> defaults to the current session (see \`ah session\`).`
 
@@ -288,6 +306,7 @@ function cmdDashboard(args: string[]): number {
     console.log(DASHBOARD_SESSION_USAGE)
     return 0
   }
+  if (args[0] === 'put') return cmdDashboardPut(url, args.slice(1))
   if (args[0] !== 'session') {
     console.error(DASHBOARD_SESSION_USAGE)
     return 1
@@ -391,6 +410,26 @@ function cmdDoctor(): number {
     console.log(`[${tag}] ${c.name}: ${c.detail}`)
   }
   return checks.some((c) => c.status === 'fail') ? 1 : 0
+}
+
+function cmdDashboardPut(url: string | null, args: string[]): number {
+  if (args.some(isHelp)) {
+    console.log(DASHBOARD_PUT_USAGE)
+    return 0
+  }
+  const [input, flag, file] = args
+  if (input === undefined || (flag !== undefined && (flag !== '--file' || file === undefined)) || args.length > 3) {
+    console.error(DASHBOARD_PUT_USAGE)
+    return 1
+  }
+  const lines = recordLines(readFileSync(input === '-' ? 0 : input, 'utf8'))
+  if (file !== undefined) {
+    writeFileSync(file, applyLinesToDocument(readFileSync(file, 'utf8'), lines))
+    console.log(JSON.stringify({ url, file, count: lines.length }, null, 2))
+    return 0
+  }
+  console.log(JSON.stringify({ url, anchor: DATA_ANCHOR, lines }, null, 2))
+  return 0
 }
 
 export async function run(argv: string[]): Promise<number> {

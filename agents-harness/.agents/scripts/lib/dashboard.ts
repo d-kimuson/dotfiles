@@ -106,26 +106,143 @@ export function sessionEdit(previous: SessionRecord | null, next: SessionRecord)
   return { oldText: toLine(previous), newText: toLine(next) }
 }
 
-// 文書全体を書き換えるホスト向け。手元の記録と文書がずれていても、文書中の同じ id の行を置き換え、
+// 文書全体を書き換えるホスト向け。手元の記録と文書がずれていても、文書中の同じ kind と id の行を置き換え、
 // なければ先頭に足す。
-export function applySessionToDocument(doc: string, record: SessionRecord): string {
+export function applyLinesToDocument(doc: string, lines: string[]): string {
   const start = doc.indexOf(DATA_ANCHOR)
   if (start === -1) throw new Error('The document has no #dashboard-data block')
   const bodyStart = start + DATA_ANCHOR.length
   const bodyEnd = doc.indexOf('</script>', bodyStart)
-  const lines = doc.slice(bodyStart, bodyEnd === -1 ? undefined : bodyEnd).split('\n')
-  const ownLine = (line: string) => {
+  const body = doc.slice(bodyStart, bodyEnd === -1 ? undefined : bodyEnd).split('\n')
+  const keyOf = (line: string) => {
     try {
       const parsed = JSON.parse(line) as { kind?: unknown; id?: unknown }
-      return parsed.kind === 'session' && parsed.id === record.id
+      return `${String(parsed.kind)}\u0000${String(parsed.id)}`
     } catch {
-      return false
+      return null
     }
   }
-  const index = lines.findIndex(ownLine)
-  if (index === -1) lines.unshift(toLine(record))
-  else lines[index] = toLine(record)
-  return doc.slice(0, bodyStart) + lines.join('\n') + (bodyEnd === -1 ? '' : doc.slice(bodyEnd))
+  for (const line of [...lines].reverse()) {
+    const index = body.findIndex((existing) => keyOf(existing) === keyOf(line))
+    if (index === -1) body.unshift(line)
+    else body[index] = line
+  }
+  return doc.slice(0, bodyStart) + body.join('\n') + (bodyEnd === -1 ? '' : doc.slice(bodyEnd))
+}
+
+export function applySessionToDocument(doc: string, record: SessionRecord): string {
+  return applyLinesToDocument(doc, [toLine(record)])
+}
+
+// ---- ah dashboard put: plan・task・link・message の行 ----
+
+export const TASK_COLUMNS = ['todo', 'doing', 'human', 'done', 'archived'] as const
+export const LINK_ROLES = ['author', 'edit', 'review', 'comment', 'view'] as const
+
+type Json = Record<string, unknown>
+
+const isString = (v: unknown): v is string => typeof v === 'string' && v !== ''
+const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
+const isDateTime = (v: unknown): v is string => typeof v === 'string' && !Number.isNaN(Date.parse(v))
+
+function need(record: Json, key: string, ok: (v: unknown) => boolean, expected: string): unknown {
+  if (!ok(record[key])) throw new Error(`${String(record.kind)} ${String(record.id)}: ${key} must be ${expected}`)
+  return record[key]
+}
+
+function optional<T>(record: Json, key: string, ok: (v: unknown) => boolean, expected: string, fallback: T): unknown {
+  return record[key] === undefined || record[key] === null ? fallback : need(record, key, ok, expected)
+}
+
+const nullableString = (record: Json, key: string) => optional(record, key, isString, 'a string or null', null)
+
+// テンプレートが読む項目だけを決まった順序で並べ、足りない任意項目は既定値で埋める。
+export function normalizeRecord(input: unknown): Json {
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) throw new Error('Each line must be a JSON object')
+  const r = input as Json
+  switch (r.kind) {
+    case 'plan': {
+      const date = need(r, 'date', isDate, 'YYYY-MM-DD')
+      const steps = need(r, 'steps', Array.isArray, 'an array') as unknown[]
+      const ids = new Set<string>()
+      const normalized = steps.map((step) => {
+        const st = step as Json
+        const id = need({ ...st, kind: 'plan step' }, 'id', isString, 'a string') as string
+        if (ids.has(id)) throw new Error(`plan ${String(date)}: duplicate step id ${id}`)
+        ids.add(id)
+        const after = optional(st, 'after', (v) => Array.isArray(v) && v.every(isString), 'an array of step ids', []) as string[]
+        return {
+          id,
+          title: need({ ...st, kind: 'plan step' }, 'title', isString, 'a string'),
+          taskId: nullableString(st, 'taskId'),
+          after,
+          critical: optional(st, 'critical', (v) => typeof v === 'boolean', 'a boolean', false),
+        }
+      })
+      for (const st of normalized) {
+        for (const a of st.after) if (!ids.has(a)) throw new Error(`plan ${String(date)}: step ${st.id} is after unknown step ${a}`)
+      }
+      return { kind: 'plan', id: date, date, goal: need(r, 'goal', isString, 'a string'), steps: normalized }
+    }
+    case 'task':
+      return {
+        kind: 'task',
+        id: need(r, 'id', isString, 'a string'),
+        number: need(r, 'number', (v) => Number.isInteger(v), 'an integer'),
+        title: need(r, 'title', isString, 'a string'),
+        description: optional(r, 'description', (v) => typeof v === 'string', 'a string', ''),
+        column: need(r, 'column', (v) => (TASK_COLUMNS as readonly unknown[]).includes(v), TASK_COLUMNS.join('|')),
+        today: optional(r, 'today', (v) => typeof v === 'boolean', 'a boolean', false),
+        tags: optional(r, 'tags', (v) => Array.isArray(v) && v.every(isString), 'an array of strings', []),
+        start: optional(r, 'start', isDate, 'YYYY-MM-DD or null', null),
+        due: optional(r, 'due', isDate, 'YYYY-MM-DD or null', null),
+        links: optional(r, 'links', Array.isArray, 'an array of {url, label}', []),
+        log: optional(r, 'log', Array.isArray, 'an array of {at, author, text}', []),
+      }
+    case 'link':
+      return {
+        kind: 'link',
+        id: need(r, 'id', isString, 'a string'),
+        url: need(r, 'url', isString, 'a url'),
+        title: need(r, 'title', isString, 'a string'),
+        source: need(r, 'source', isString, 'a string'),
+        role: need(r, 'role', (v) => (LINK_ROLES as readonly unknown[]).includes(v), LINK_ROLES.join('|')),
+        taskId: nullableString(r, 'taskId'),
+        at: need(r, 'at', isDateTime, 'an ISO 8601 date-time'),
+      }
+    case 'message':
+      return {
+        kind: 'message',
+        id: need(r, 'id', isString, 'a string'),
+        url: need(r, 'url', isString, 'a url'),
+        source: need(r, 'source', isString, 'a string'),
+        room: need(r, 'room', isString, 'a string'),
+        author: need(r, 'author', isString, 'a string'),
+        mine: need(r, 'mine', (v) => typeof v === 'boolean', 'a boolean'),
+        text: need(r, 'text', isString, 'a string'),
+        taskId: nullableString(r, 'taskId'),
+        at: need(r, 'at', isDateTime, 'an ISO 8601 date-time'),
+      }
+    case 'session':
+      throw new Error('Use `ah dashboard session` for session records')
+    default:
+      throw new Error(`kind must be plan, task, link or message: ${JSON.stringify(r.kind)}`)
+  }
+}
+
+export function recordLines(jsonl: string): string[] {
+  return jsonl
+    .split('\n')
+    .filter((line) => line.trim() !== '')
+    .map((line, i) => {
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(line)
+      } catch {
+        throw new Error(`Line ${i + 1} is not JSON`)
+      }
+      return JSON.stringify(normalizeRecord(parsed))
+    })
 }
 
 export function getDashboardUrl(): string | null {

@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { applySessionToDocument, DATA_ANCHOR, nextSessionRecord, sessionEdit, toLine } from './dashboard.ts'
+import { applyLinesToDocument, applySessionToDocument, DATA_ANCHOR, nextSessionRecord, recordLines, sessionEdit, toLine } from './dashboard.ts'
 
 const defaults = { now: '2026-12-08T10:00:00+09:00', cwd: '/repo', repo: 'owner/repo' }
 
@@ -48,5 +48,40 @@ describe('dashboard session', () => {
   it('rejects ids without a runtime prefix and new sessions without a title', () => {
     assert.throws(() => nextSessionRecord(null, { id: 'abc', title: 'x' }, defaults), /runtime/)
     assert.throws(() => nextSessionRecord(null, { id: 'pi:abc' }, defaults), /--title/)
+  })
+})
+
+describe('dashboard put', () => {
+  it('fills defaults, orders fields and keys a plan by its date', () => {
+    const [plan, task] = recordLines(
+      [
+        JSON.stringify({ kind: 'plan', date: '2026-12-10', goal: 'g', steps: [{ id: 'a', title: 'A' }, { id: 'b', title: 'B', after: ['a'], critical: true }] }),
+        JSON.stringify({ title: 'T', kind: 'task', id: 't', number: 3, column: 'todo' }),
+      ].join('\n'),
+    )
+    assert.deepEqual(JSON.parse(plan!), {
+      kind: 'plan',
+      id: '2026-12-10',
+      date: '2026-12-10',
+      goal: 'g',
+      steps: [
+        { id: 'a', title: 'A', taskId: null, after: [], critical: false },
+        { id: 'b', title: 'B', taskId: null, after: ['a'], critical: true },
+      ],
+    })
+    assert.equal(task, JSON.stringify({ kind: 'task', id: 't', number: 3, title: 'T', description: '', column: 'todo', today: false, tags: [], start: null, due: null, links: [], log: [] }))
+  })
+
+  it('rejects unknown kinds, sessions, bad values and dangling step references', () => {
+    assert.throws(() => recordLines('{"kind":"note"}'), /kind must be/)
+    assert.throws(() => recordLines('{"kind":"session","id":"pi:1"}'), /ah dashboard session/)
+    assert.throws(() => recordLines('{"kind":"task","id":"t","number":1,"title":"T","column":"later"}'), /column/)
+    assert.throws(() => recordLines('{"kind":"plan","date":"2026-12-10","goal":"g","steps":[{"id":"a","title":"A","after":["x"]}]}'), /unknown step x/)
+  })
+
+  it('replaces lines with the same kind and id and puts new lines first in their given order', () => {
+    const doc = `<html>\n${DATA_ANCHOR}{"kind":"link","id":"x","title":"old"}\n{"kind":"task","id":"x"}\n</script>\n`
+    const out = applyLinesToDocument(doc, ['{"kind":"link","id":"y"}', '{"kind":"link","id":"x","title":"new"}', '{"kind":"link","id":"z"}'])
+    assert.equal(out, `<html>\n${DATA_ANCHOR}{"kind":"link","id":"y"}\n{"kind":"link","id":"z"}\n{"kind":"link","id":"x","title":"new"}\n{"kind":"task","id":"x"}\n</script>\n`)
   })
 })
