@@ -95,6 +95,11 @@ name = "cursor auto"
 trigger = "cursor-auto"
 snippet = "agent --yolo"
 
+[[snippets]]
+name = "antigravity auto"
+trigger = "agy-auto"
+snippet = "agy --dangerously-skip-permissions"
+
 # dotfiles
 [[snippets]]
 name = "dotfiles apply"
