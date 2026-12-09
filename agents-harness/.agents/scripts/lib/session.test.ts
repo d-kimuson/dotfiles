@@ -16,6 +16,11 @@ describe('currentSession', () => {
     assert.deepEqual(currentSession(env), { runtime: 'command-code', id: '15e878dc-83c9' })
   })
 
+  it('reads the antigravity conversation id', () => {
+    const env = { CLAUDE_CODE_SESSION_ID: 'parent', ANTIGRAVITY_CONVERSATION_ID: '6d0d0c1e' }
+    assert.deepEqual(currentSession(env), { runtime: 'antigravity', id: '6d0d0c1e' })
+  })
+
   it('returns null when no runtime variable is present', () => {
     assert.equal(currentSession({}), null)
   })

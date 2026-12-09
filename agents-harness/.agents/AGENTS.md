@@ -27,7 +27,7 @@
 
 ## Handoff
 
-- エージェントは作業 (ファイルの変更、調査、複数ステップのタスクなど) を伴うセッションを始める前に、カレントディレクトリで `ah handoff new` を実行し、handoff ファイル (`.agents/handoff/<yyyymmddHHMMSS>-<session-id>/index.md`) を作成する。セッション ID を自動で求められない環境では、エージェントは `ah handoff new <session-id>` のように実行環境のセッション ID を引数で渡す
+- エージェントは作業 (ファイルの変更、調査、複数ステップのタスクなど) を伴うセッションを始める前に、カレントディレクトリで `ah handoff new` を実行し、handoff ファイル (`.agents/handoff/<yyyymmddHHMMSS>-<session-id>/index.md`) を作成する
 - ユーザーが既存の handoff ファイルを示した場合、エージェントは新しい handoff ファイルを作成せず、示された handoff ファイルへ Step を追記する
 - エージェントはセッションの終了やコンテキストの圧縮の後に別のエージェントが質問せずに作業を続けられる状態に handoff ファイルを保つ。エージェントは意味のある手順・判断・発見のたびと、コンテキストの圧縮の前に handoff ファイルを更新し、ユーザーに行動を指摘された場合は指摘内容を handoff ファイルの Behavioral Notes に記録する
 - エージェントは他の成果物 (PRD、計画、ADR、issue、コミット、差分) にある内容を handoff ファイルへ複製せず、パスか URL で参照する
@@ -35,7 +35,7 @@
 
 ## パーソナルダッシュボード
 
-- エージェントはセッション開始時に `ah dashboard session [<runtime>:<session-id>] --title <作業の題> [--task <タスクID>] [--parent <親セッションID>]` を実行し、パーソナルダッシュボードへ自分のセッションを登録する。セッション ID を自動で求められない環境では、エージェントは `<runtime>:<session-id>` に実行環境名とセッション ID を指定する。親エージェントは SubAgent を起動するときに `ah session` の出力をブリーフで SubAgent に渡し、SubAgent として起動されたセッションは `--parent` に親のセッション ID を渡す
+- エージェントはセッション開始時に `ah dashboard session --title <作業の題> [--task <タスクID>] [--parent <親セッションID>]` を実行し、パーソナルダッシュボードへ自分のセッションを登録する。親エージェントは SubAgent を起動するときに `ah session` の出力をブリーフで SubAgent に渡し、SubAgent として起動されたセッションは `--parent` に親のセッション ID を渡す
 - `ah dashboard session` はダッシュボード文書の `url` と置換前後の文字列 (`oldText`・`newText`) を含む JSON を出力する。エージェントは利用可能な MCP など `url` の文書を編集できる手段で文書中の `oldText` を `newText` に置き換え、`url` が未設定と出力された場合は登録を行わない
 - エージェントは人間の判断・確認を待つときに `--status waiting`、作業を再開したときに `--status active`、作業を終えたときに `--status done` を `ah dashboard session` に渡してダッシュボードを更新する
 - 文書中の `oldText` が一致せず置換に失敗した場合、エージェントはダッシュボード文書を読み直し、自分の ID を含む行を `newText` の行で置き換える

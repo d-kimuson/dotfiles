@@ -274,6 +274,10 @@ function cmdDashboard(args: string[]): number {
     console.log(`template: ${TEMPLATE_PATH}`)
     return 0
   }
+  if (isHelp(args[0])) {
+    console.log(DASHBOARD_SESSION_USAGE)
+    return 0
+  }
   if (args[0] !== 'session') {
     console.error(DASHBOARD_SESSION_USAGE)
     return 1

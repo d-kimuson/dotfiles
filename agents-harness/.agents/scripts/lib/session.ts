@@ -15,6 +15,7 @@ export function currentSession(env: NodeJS.ProcessEnv = process.env): CurrentSes
     const id = basename(dirname(env.COMMANDCODE_SCRATCHPAD))
     if (id) return { runtime: 'command-code', id }
   }
+  if (env.ANTIGRAVITY_CONVERSATION_ID) return { runtime: 'antigravity', id: env.ANTIGRAVITY_CONVERSATION_ID }
   if (env.CODEX_THREAD_ID) return { runtime: 'codex', id: env.CODEX_THREAD_ID }
   if (env.CLAUDE_CODE_SESSION_ID) return { runtime: 'claude-code', id: env.CLAUDE_CODE_SESSION_ID }
   return null

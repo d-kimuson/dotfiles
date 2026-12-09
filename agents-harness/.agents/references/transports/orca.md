@@ -12,7 +12,7 @@ SubAgent（同一ワークスペース）と IndependentAgent（worktree 分離�
 | `codex` | `codex` | モデル ID |
 | `pi` | `pi` | `provider/id` (例: `opencode-go/deepseek-v4.1-flash`) |
 | `antigravity` | `antigravity` | モデル ID |
-| `command-code` | `command-code` | 指定できない。orca は `--model` を拒否し、`--effort` は `--model` なしでは使えないため、両方を付けずに起動する。子は `~/.commandcode/config.json` のモデルで動く |
+| `command-code` | (下記の別手順) | モデル ID (例: `deepseek/deepseek-v4.1-flash-fast`) |
 
 ## 起動
 
@@ -37,6 +37,15 @@ orca worktree create --repo path:<clone-path> --name <task-name> --no-parent --a
 
 - 別リポジトリの clone 先は orca の worktree 配置先 (`~/repos/<repo名>/`) と重ならない場所にする。重なると worktree が clone の中に作られ、untracked として見える
 - 結果の `outcome.outcome` が `journaled` か `handed-to-terminal` なら起動済み。`outcome.handle` が子の handle になる
+
+command-code は `orca agent launch` と `orca worktree create --agent` でモデルを指定できない (orca が `--model` を拒否する)。command-code は、orca の端末で CLI を直接起動する。IndependentAgent の場合は `--agent` なしの `orca worktree create` で worktree を作り、その worktree を `--worktree` に渡す:
+
+```bash
+orca terminal create --worktree <selector> --title <task-name> --command "command-code --skip-onboarding -m <model> --effort <effort> \"\$(cat <brief-file>)\"" --json
+```
+
+- `<brief-file>` にはブリーフを書いたファイルのパスを入れる。ブリーフを `--command` に直接埋め込むと、引用符が崩れる
+- 結果の `terminal.handle` が子の handle になる。途中経過は `orca terminal read --terminal <handle> --json` で読む
 
 ## 完了報告
 
