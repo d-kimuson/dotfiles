@@ -25,6 +25,8 @@ node <skill-dir>/scripts/measure-network-mac.ts > <record-dir>/before-network.js
 | Docker Desktop | Docker Desktop が動いていなければ `open -a Docker` で起動し、`docker --context desktop-linux info` が応答してから `docker --context desktop-linux system prune -a -f` を実行する。起動した場合は最後に `osascript -e 'quit app "Docker Desktop"'` で終了する | `docker context inspect desktop-linux` が成功する。ボリュームは消さない。普段のコンテキストが colima でも、Docker Desktop の仮想ディスクは別に残るため実行する |
 | pnpm の旧版のストア | `pnpm store path` の親ディレクトリにある今の版以外の `v*` ごとに、そのストアを使う pnpm の major で `mise exec pnpm@<major> -- pnpm store prune` を実行する。major は `~/repos` と `~/sms` 直下の `package.json` の `packageManager` から集め、`mise exec pnpm@<major> -- pnpm store path` で対応を確かめる。どの major にも対応しないストアは `rm -rf` で消す | 今の版のストアの `pnpm store prune` より後に実行する |
 | Playwright の古い版 | `node <skill-dir>/scripts/prune-playwright.ts` で対象を確かめ、`--apply` を付けて消す | `~/Library/Caches` の施策より後に実行する |
+| Xcode の DerivedData | `rm -rf ~/Library/Developer/Xcode/DerivedData` | `xcodebuild` が動いていない (`pgrep -x xcodebuild` が空)。Xcode を開いたままでも Xcode が作り直す |
+| Gradle のキャッシュ | `rm -rf ~/.gradle/caches` | `~/.gradle/caches` がある。Gradle のデーモンが動いていない (`pgrep -f GradleDaemon` が空) |
 
 施策ごとに、実行前後の対象の大きさ (`du -sk`、ディスクの空き) から解放量を記録する。Docker は prune の直後に `Docker.raw` が縮まないため、`docker system prune` が出力する `Total reclaimed space` を解放量にする。
 
@@ -38,9 +40,9 @@ node <skill-dir>/scripts/measure-network-mac.ts > <record-dir>/before-network.js
 | worktree の `node_modules` | `du -sk <worktree>/node_modules` | `rm -rf` | 次回 `pnpm install` が要る |
 | Docker のボリューム | `docker system df -v` | `docker volume rm <name>` | DB などのデータが消える |
 | ローカル LLM のモデル | `ollama list`、`du -sh ~/.cache/huggingface/hub/*` | `ollama rm <model>`、`rm -rf <model-dir>` | 再ダウンロードが要る |
-| 使っていないアプリ | `/Applications` の大きいアプリと `mdls -name kMDItemLastUsedDate` | アプリと `~/Library/{Application Support,Caches,Logs,Preferences}` の関連ファイルを消す | アプリ内のデータが消える |
+| 使っていないアプリ | `/Applications` の大きいアプリと `mdls -name kMDItemLastUsedDate` | アプリと `~/Library/{Caches,Logs}` の関連ファイルを消す。`~/Library/Application Support` は「守ること」に従って残し、大きさを本人に示す。`root` が所有するアプリ (App Store のアプリ) は `! sudo rm -rf <app>` を本人に示す | 無い |
 | `~/Downloads` の大きいファイル | `find ~/Downloads -size +500M` | 本人が選んだものを消す | 本人以外に要否が分からない |
-| Xcode | `~/Library/Developer/Xcode/DerivedData`、`xcrun simctl list devices unavailable` | `rm -rf DerivedData`、`xcrun simctl delete unavailable` | 次回ビルドが遅くなる |
+| Xcode のシミュレータ | `du -sh ~/Library/Developer/CoreSimulator`、`xcrun simctl list devices unavailable` | `xcrun simctl delete unavailable` | 無い |
 | 残存プロセス | 計測の `processCounts`、`ps -Ao pid,tty,etime,command` | `gradle --stop`、TTY の無い古い claude プロセスの `kill` | 稼働中のセッションを止める |
 | 再起動 | スワップが物理メモリの 10% を超える | 本人が再起動する | 作業が中断する |
 | Spotlight の索引 | `mdutil -as` | `! sudo mdutil -a -i off`。戻すときは `-i on` | Spotlight と Raycast の File Search が使えなくなる |

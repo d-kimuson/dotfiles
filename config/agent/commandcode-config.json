@@ -1,6 +1,7 @@
 {
-  "model": "deepseek/deepseek-v4.1-flash",
+  "model": "meta/muse-ember-1.1:free",
   "reasoningEffort": {
+    "meta/muse-ember-1.1:free": "high",
     "deepseek/deepseek-v4.1-flash": "high"
   },
   "imageVisionEnabled": true,

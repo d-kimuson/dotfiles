@@ -6,7 +6,7 @@ SubAgent（同一ワークスペース）と IndependentAgent（worktree 分離�
 
 `ah models <role>`（パネルは `ah models --panel <name>`）の候補 `runtime:model:effort` を、上から順に `--agent <agent-id> --model <model> --effort <effort>` へ変換して起動する。起動に失敗したら次の候補へフォールバックする。
 
-候補は runtime・model・effort の組である。model だけを取り出して別の runtime で動かさない (例: Claude Code 組み込みの Agent ツールに `gemini-4-neon` を指定しない)。
+候補は runtime・model・effort の組である。model が `:` を含むとき (例: `command-code:meta/muse-ember-1.1:free:high`) は、最初の `:` より前を runtime、最後の `:` より後を effort、その間を model (`meta/muse-ember-1.1:free`) とする。model だけを取り出して別の runtime で動かさない (例: Claude Code 組み込みの Agent ツールに `gemini-4-neon` を指定しない)。
 
 | runtime | `--agent` | `--model` の形式 |
 | --- | --- | --- |

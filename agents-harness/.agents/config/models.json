@@ -33,6 +33,8 @@
       "cheap-worker": {
         "description": "軽量で強力なモデル。Agentic な動きは申し分ないがモデルサイズが小さく知識が不足しやすいため、advisor による補完を推奨する組",
         "candidates": [
+          "pi:opencode-go/muse-ember-1.1-free:high",
+          "command-code:meta/muse-ember-1.1:free:high",
           "pi:opencode-go/deepseek-v4.1-flash:high",
           "command-code:deepseek/deepseek-v4.1-flash-fast:high",
           "claude-code:sonnet:medium"
@@ -41,6 +43,8 @@
       "scout": {
         "description": "explore など範囲が限られた探索・軽量タスク担当",
         "candidates": [
+          "pi:opencode-go/muse-ember-1.1-free:low",
+          "command-code:meta/muse-ember-1.1:free:low",
           "pi:opencode-go/deepseek-v4.1-flash:low",
           "command-code:deepseek/deepseek-v4.1-flash-fast:low",
           "pi:openai-codex/gpt-6-luna:low",
