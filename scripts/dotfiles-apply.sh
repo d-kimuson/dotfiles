@@ -3,6 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+export CHEZMOI_WORKING_TREE="${CHEZMOI_WORKING_TREE:-$REPO_ROOT}"
 
 chezmoi apply --no-tty --keep-going
 

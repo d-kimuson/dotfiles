@@ -3,7 +3,7 @@
 # ====================
 # Env variables
 # ====================
-export STARSHIP_CONFIG=${CHEZMOI_DIR}/config/starship.toml
+export STARSHIP_CONFIG=${CHEZMOI_WORKING_TREE}/config/starship.toml
 export DOCKER_CONFIG=$HOME/.docker
 export DIRENV_WARN_TIMEOUT=1m
 export LITELLM_PORT="8082"
