@@ -1,4 +1,13 @@
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  lstatSync,
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, it } from 'node:test'
@@ -87,6 +96,35 @@ body`,
         assert.deepEqual(r.removed, [])
         assert.equal(r.unchanged.length, 1)
       }
+    } finally {
+      rmSync(tmp, { recursive: true, force: true })
+    }
+  })
+
+  it('replaces a dangling symlink at a target directory with a real directory', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'ah-commands-test-'))
+    const skillsDir = join(tmp, 'skills')
+    const homeDir = join(tmp, 'home')
+    try {
+      mkdirSync(join(skillsDir, 'tools', 'cmd-skill'), { recursive: true })
+      writeFileSync(
+        join(skillsDir, 'tools', 'cmd-skill', 'SKILL.md'),
+        `---
+name: cmd-skill
+description: With slash command
+command: true
+---
+body`,
+        'utf8',
+      )
+      const claudeDir = join(homeDir, '.claude', 'commands')
+      mkdirSync(join(homeDir, '.claude'), { recursive: true })
+      symlinkSync('../.agents/prompts', claudeDir)
+
+      deliverCommands({ skillsDir, homeDir })
+
+      assert.equal(lstatSync(claudeDir).isDirectory(), true)
+      assert.equal(existsSync(join(claudeDir, 'cmd-skill.md')), true)
     } finally {
       rmSync(tmp, { recursive: true, force: true })
     }

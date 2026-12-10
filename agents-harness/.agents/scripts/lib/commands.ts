@@ -1,5 +1,6 @@
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -100,6 +101,9 @@ export function deliverCommands(opts: DeliverCommandsOptions = {}): TargetDelive
     const removed: string[] = []
 
     if (!dryRun && !existsSync(dir)) {
+      if (lstatSync(dir, { throwIfNoEntry: false })?.isSymbolicLink()) {
+        unlinkSync(dir)
+      }
       mkdirSync(dir, { recursive: true })
     }
 
