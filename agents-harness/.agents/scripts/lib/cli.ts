@@ -32,6 +32,7 @@ import {
   loadSessionState,
   localIsoString,
   nextSessionRecord,
+  resolveSessionId,
   saveSessionState,
   SESSION_STATUSES,
   type SessionStatus,
@@ -53,7 +54,7 @@ Usage:
   ah session
   ah sessions [--since <date>] [--until <date>] [--agent <name>]...
   ah dashboard session [<runtime>:<session-id>] [--title <title>] [--status active|waiting|done]
-                         [--task <task-id>] [--parent <session-id>] [--model <model>] [--repo <owner/name>] [--cwd <path>] [--file <path>]
+                         [--task <task-id>] [--parent <session-id>] [--model <model>] [--repo <owner/name>] [--cwd <path>] [--url <uri>] [--file <path>]
   ah dashboard put <records.jsonl> [--file <path>]
   ah handoff new [<session-id>]
   ah subscriptions [provider] [--json]
@@ -255,8 +256,11 @@ function cmdTransport(args: string[]): number {
 }
 
 const DASHBOARD_SESSION_USAGE = `Usage: ah dashboard session [<runtime>:<session-id>] [--title <title>] [--status active|waiting|done]
-                            [--task <task-id>] [--parent <session-id>] [--model <model>] [--repo <owner/name>] [--cwd <path>] [--file <path>]
-  <runtime>:<session-id> defaults to the current session (see \`ah session\`).
+                            [--task <task-id>] [--parent <session-id>] [--model <model>] [--repo <owner/name>] [--cwd <path>] [--url <uri>] [--file <path>]
+  <runtime>:<session-id> defaults to the current session (see \`ah session\`). When --parent equals the
+  current session id (a SubAgent that shares its parent's id), the id defaults to <parent>/<hash of --title>,
+  so pass the same --title on every call. A parent equal to the session's own id is recorded as no parent.
+  --url is a URI with a scheme (https://... or a custom scheme such as orca://...) that opens the session.
   Records the session locally and prints the url of the dashboard document with oldText and newText.
   This command does not touch the document at url; update it in one of two ways:
   - The host can replace text in the document: replace oldText with newText. If oldText is not found,
@@ -267,11 +271,18 @@ const DASHBOARD_SESSION_USAGE = `Usage: ah dashboard session [<runtime>:<session
 const DASHBOARD_PUT_USAGE = `Usage: ah dashboard put <records.jsonl> [--file <path>]
   Validates plan, task, link and message records (one JSON object per line) and prints the url of the
   dashboard document with each record as a document line. Fields:
-    plan:    date (YYYY-MM-DD), goal (one sentence), steps [{id, title, taskId?, after? [step ids], critical?}]
-    task:    id, number, title, column (todo|doing|human|done|archived), description?, today?, tags?, start?, due?,
-             links? [{url, label}], log? [{at, author, text}]
-    link:    id, url, title, source, role (author|edit|review|comment|view), taskId?, at (ISO 8601)
-    message: id, url, source, room, author, mine, text, taskId?, at (ISO 8601)
+    plan:    date (YYYY-MM-DD), goal (one sentence), change?,
+             steps [{id, title, type? (task|reply|meeting), taskId?, after? [step ids], critical?, owner? (me|agent),
+                     time? (HH:MM or HH:MM-HH:MM), change?}]
+    task:    id, number, title, column (todo|doing|human|review|done|archived), description?, today?, tags?, start?, due?,
+             links? [{url, label}], log? [{at, author, text}], change?
+  change (added|changed) marks a proposal awaiting the user's review; put the record again without it once reviewed.
+    link:    id, url, title, source, role (author|edit|review|comment|view), group? (heading shared by related links),
+             taskId?, at (ISO 8601)
+    message: id, url, source, room, author, mine, text (one-sentence summary), nextAction?, taskId?,
+             status? (todo = the user must act (default) | done = handled | none = nothing for the user to do),
+             at (ISO 8601)
+  column: doing = an agent is working, human = waiting on the user, review = waiting on someone else's review or answer.
   A plan's id is its date. Update the document in one of two ways:
   - The host can replace text in the document: for each line, replace the document line with the same kind
     and id. Insert the remaining lines right after anchor (replace anchor with anchor followed by the lines).
@@ -331,12 +342,15 @@ function cmdDashboard(args: string[]): number {
     console.error(`--status must be one of ${SESSION_STATUSES.join(', ')}`)
     return 1
   }
-  const id =
-    explicitId ??
-    (() => {
+  const id = resolveSessionId({
+    explicitId,
+    currentId: () => {
       const session = requireCurrentSession()
       return `${session.runtime}:${session.id}`
-    })()
+    },
+    parentSessionId: flags.get('parent'),
+    title: flags.get('title'),
+  })
   const previous = loadSessionState(id)
   const cwd = flags.get('cwd') ?? process.cwd()
   const next = nextSessionRecord(
@@ -348,6 +362,7 @@ function cmdDashboard(args: string[]): number {
       model: flags.get('model'),
       repo: flags.get('repo'),
       cwd: flags.get('cwd'),
+      url: flags.get('url'),
       taskId: flags.get('task'),
       parentSessionId: flags.get('parent'),
     },

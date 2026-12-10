@@ -100,7 +100,7 @@
     font-size: var(--dpk-text-sm);
     color: var(--dpk-ink-soft);
   }
-  .pd-toolbar label {
+  .pd-toolbar > label {
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -108,18 +108,13 @@
     cursor: pointer;
   }
   .pd-group {
-    margin: 0 0 16px;
-    border: 1px solid var(--dpk-rule);
-    border-radius: var(--dpk-radius-lg);
-    background: var(--dpk-paper-raised);
-    overflow: hidden;
+    margin: 0 0 20px;
   }
   .pd-group-head {
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 10px 16px;
-    border-bottom: 1px solid var(--dpk-rule);
+    padding: 4px 16px;
   }
   .pd-group-title {
     flex: 1;
@@ -222,6 +217,11 @@
     color: var(--dpk-ink-faint);
     white-space: nowrap;
   }
+  .pd-end {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
   .pd-detail {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
@@ -285,26 +285,42 @@
     border-top: 0;
   }
 
-  /* ---- 外部サービスの印 (Links と Chat で共通) ---- */
-  .pd-source {
+  /* ---- 外部サービスの印 (Links とメッセージで共通) ---- */
+  .pd-icon {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex: none;
-    min-width: 28px;
-    height: 20px;
-    padding: 0 6px;
-    border-radius: var(--dpk-radius-xs);
-    font-size: var(--dpk-text-xs);
-    font-weight: 600;
+    width: 28px;
+    height: 28px;
+    border-radius: var(--dpk-radius-sm, 6px);
     background: var(--dpk-paper-inset);
     color: var(--dpk-ink-soft);
   }
-  .pd-source[data-tone="blue"] { background: var(--dpk-blue-soft); color: var(--dpk-blue); }
-  .pd-source[data-tone="amber"] { background: var(--dpk-amber-soft); color: var(--dpk-amber); }
-  .pd-source[data-tone="green"] { background: var(--dpk-green-soft); color: var(--dpk-green); }
-  .pd-source[data-tone="violet"] { background: var(--dpk-violet-soft); color: var(--dpk-violet); }
-  .pd-source[data-tone="red"] { background: var(--dpk-red-soft); color: var(--dpk-red); }
+  .pd-icon svg {
+    width: 16px;
+    height: 16px;
+  }
+  .pd-icon[data-tone="blue"] { background: var(--dpk-blue-soft); color: var(--dpk-blue); }
+  .pd-icon[data-tone="amber"] { background: var(--dpk-amber-soft); color: var(--dpk-amber); }
+  .pd-icon[data-tone="green"] { background: var(--dpk-green-soft); color: var(--dpk-green); }
+  .pd-icon[data-tone="violet"] { background: var(--dpk-violet-soft); color: var(--dpk-violet); }
+  .pd-icon[data-tone="red"] { background: var(--dpk-red-soft); color: var(--dpk-red); }
+  .pd-search {
+    flex: 1 1 240px;
+    max-width: 360px;
+    padding: 6px 10px;
+    border: 1px solid var(--dpk-rule);
+    border-radius: var(--dpk-radius);
+    background: var(--dpk-paper-raised);
+    color: var(--dpk-ink);
+    font: inherit;
+    font-size: var(--dpk-text-sm);
+  }
+  .pd-search:focus {
+    outline: 2px solid var(--dpk-accent-soft);
+    border-color: var(--dpk-accent);
+  }
   .pd-chips {
     display: flex;
     flex-wrap: wrap;
@@ -336,8 +352,9 @@
   }
 
   /* ---- Links のページ ---- */
+  #overview,
   #links,
-  #chat {
+  #messages {
     padding-right: 56px; /* kit のフローティングメニューと重ねない */
   }
   .pd-goal {
@@ -351,6 +368,78 @@
     color: var(--dpk-ink-faint);
     font-size: var(--dpk-text-xs);
   }
+  .pd-goal[data-change] {
+    padding: 8px 12px;
+    border-radius: var(--dpk-radius);
+    background: var(--pd-change-soft);
+  }
+  [data-change="added"] {
+    --pd-change-ink: var(--dpk-green);
+    --pd-change-soft: var(--dpk-green-soft);
+  }
+  [data-change="changed"] {
+    --pd-change-ink: var(--dpk-blue);
+    --pd-change-soft: var(--dpk-blue-soft);
+  }
+  .pd-change-label {
+    display: inline-block;
+    margin-right: 8px;
+    color: var(--pd-change-ink);
+    font-size: var(--dpk-text-xs);
+    font-weight: 600;
+  }
+
+  /* ---- 計画の図 ---- */
+  .pd-plan {
+    --dpk-diagram-node-max: 220px;
+  }
+  .pd-plan dpk-diagram-node[data-change] {
+    --dpk-diagram-node-fill: color-mix(in srgb, var(--pd-change-ink) 12%, var(--dpk-paper-raised));
+  }
+  .pd-plan dpk-diagram-node[data-critical] .pd-node-title {
+    font-weight: 700;
+  }
+  .pd-node {
+    display: grid;
+    gap: 2px;
+    text-align: left;
+  }
+  .pd-node-meta {
+    display: flex;
+    gap: 6px;
+    color: var(--dpk-ink-faint);
+    font-size: 11px;
+    font-weight: 500;
+  }
+  .pd-node-meta [data-owner="agent"] {
+    color: var(--dpk-blue);
+  }
+  .pd-step-type {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .pd-step-type svg {
+    width: 12px;
+    height: 12px;
+  }
+  .pd-step-type[data-type="task"] {
+    color: var(--dpk-ink-soft);
+  }
+  .pd-step-type[data-type="reply"] {
+    color: var(--dpk-green);
+  }
+  .pd-step-type[data-type="meeting"] {
+    color: var(--dpk-violet);
+  }
+  .pd-node-time {
+    font-family: var(--dpk-mono);
+  }
+  .pd-node-task {
+    color: var(--dpk-ink-faint);
+    font-size: 11px;
+    font-weight: 500;
+  }
   .pd-day {
     margin: 20px 0 8px;
     font-size: var(--dpk-text-xs);
@@ -361,20 +450,21 @@
     list-style: none;
     margin: 0;
     padding: 0;
-    border: 1px solid var(--dpk-rule);
-    border-radius: var(--dpk-radius-lg);
-    background: var(--dpk-paper-raised);
-    overflow: hidden;
   }
-  .pd-links li + li {
-    border-top: 1px solid var(--dpk-rule);
+  .pd-link-group + .pd-link-group {
+    margin-top: 8px;
+  }
+  .pd-count {
+    margin-left: 6px;
+    font-weight: 400;
   }
   .pd-link-row {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
     gap: 0 12px;
-    padding: 10px 16px;
+    padding: 8px 16px;
+    border-radius: var(--dpk-radius);
     color: inherit;
     text-decoration: none;
   }
@@ -385,142 +475,122 @@
     color: var(--dpk-accent);
   }
   .pd-role {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
     flex: none;
   }
+  .pd-role svg {
+    width: 12px;
+    height: 12px;
+  }
 
-  /* ---- Chat のページ ---- */
-  .pd-chat {
+  /* ---- メッセージのページ ---- */
+  .pd-msg-row {
     display: grid;
-    grid-template-columns: 240px minmax(0, 1fr);
-    height: calc(100vh - 160px);
-    min-height: 420px;
-    border: 1px solid var(--dpk-rule);
-    border-radius: var(--dpk-radius-lg);
-    background: var(--dpk-paper-raised);
-    overflow: hidden;
-  }
-  .pd-rooms {
-    list-style: none;
-    margin: 0;
-    padding: 4px 0;
-    border-right: 1px solid var(--dpk-rule);
-    overflow-y: auto;
-  }
-  .pd-room {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 2px 8px;
-    width: 100%;
-    padding: 8px 12px;
-    border: 0;
-    background: none;
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
-  .pd-room:hover {
-    background: var(--dpk-paper-inset);
-  }
-  .pd-room[aria-current="true"] {
-    background: var(--dpk-accent-soft);
-  }
-  .pd-room-name {
-    color: var(--dpk-ink);
-    font-size: var(--dpk-text-sm);
-    font-weight: 600;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .pd-room-last {
-    grid-column: 2;
-    color: var(--dpk-ink-faint);
-    font-size: var(--dpk-text-xs);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .pd-thread {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-  }
-  .pd-thread-head {
-    display: flex;
-    align-items: center;
-    gap: 8px;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 0 12px;
     padding: 10px 16px;
-    border-bottom: 1px solid var(--dpk-rule);
-    font-weight: 600;
-    color: var(--dpk-ink);
   }
-  .pd-messages {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    margin: 0;
-    padding: 16px;
-    list-style: none;
-    overflow-y: auto;
+  .pd-msg-row .pd-icon {
+    margin-top: 1px;
   }
-  .pd-msg {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    max-width: min(560px, 85%);
-  }
-  .pd-msg[data-mine="true"] {
-    align-self: flex-end;
-    align-items: flex-end;
-  }
-  .pd-msg-meta {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin: 0 4px 3px;
-    font-size: var(--dpk-text-xs);
-    color: var(--dpk-ink-faint);
-  }
-  .pd-msg-author {
-    color: var(--dpk-ink-soft);
-    font-weight: 600;
-  }
-  .pd-bubble {
-    padding: 8px 12px;
-    border-radius: 14px 14px 14px 4px;
-    background: var(--dpk-paper-inset);
+  .pd-summary {
+    display: block;
     color: var(--dpk-ink);
     font-size: var(--dpk-text-sm);
     line-height: 1.6;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
   }
-  .pd-msg[data-mine="true"] .pd-bubble {
-    border-radius: 14px 14px 4px 14px;
-    background: var(--dpk-accent-soft);
-  }
-  .pd-msg-foot {
+  .pd-next {
     display: flex;
-    gap: 10px;
-    margin: 3px 4px 0;
+    gap: 6px;
+    align-items: baseline;
+    margin-top: 4px;
+    color: var(--dpk-accent);
+    font-size: var(--dpk-text-sm);
+    font-weight: 600;
   }
-  @media (max-width: 720px) {
-    .pd-chat {
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: auto minmax(0, 1fr);
-    }
-    .pd-rooms {
-      display: flex;
-      max-height: none;
-      border-right: 0;
-      border-bottom: 1px solid var(--dpk-rule);
-      overflow-x: auto;
-    }
-    .pd-room {
-      width: auto;
-      min-width: 160px;
-    }
+  .pd-next svg {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    align-self: center;
+  }
+  .pd-side {
+    display: grid;
+    justify-items: end;
+    gap: 4px;
+  }
+  .pd-msg-row:not([data-status="todo"]) .pd-next {
+    color: var(--dpk-ink-soft);
+    font-weight: 400;
+  }
+  .pd-msg-row + .pd-msg-row {
+    margin-top: 4px;
+  }
+  /* 対応状況の切り替え: 1 つだけ選ぶ */
+  .pd-segment {
+    display: inline-flex;
+    padding: 2px;
+    border-radius: 999px;
+    background: var(--dpk-paper-inset);
+  }
+  .pd-segment button {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 3px 12px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--dpk-ink-soft);
+    font: inherit;
+    font-size: var(--dpk-text-xs);
+    cursor: pointer;
+  }
+  .pd-segment button[aria-pressed="true"] {
+    background: var(--dpk-paper-raised);
+    color: var(--dpk-ink);
+    font-weight: 600;
+    box-shadow: 0 1px 2px color-mix(in srgb, var(--dpk-ink) 15%, transparent);
+  }
+  .pd-segment .pd-num {
+    font-family: var(--dpk-mono);
+    color: var(--dpk-ink-faint);
+  }
+  .pd-actions {
+    display: inline-flex;
+    gap: 4px;
+  }
+  .pd-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border: 1px solid var(--dpk-rule);
+    border-radius: 999px;
+    background: var(--dpk-paper-raised);
+    color: var(--dpk-ink-soft);
+    font: inherit;
+    font-size: var(--dpk-text-xs);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .pd-action:hover {
+    border-color: var(--dpk-accent);
+    color: var(--dpk-accent);
+  }
+  .pd-action[data-to="done"]:hover {
+    border-color: var(--dpk-green);
+    color: var(--dpk-green);
+  }
+  .pd-action svg {
+    width: 12px;
+    height: 12px;
+  }
+  .pd-icon[data-tone="slack"] {
+    background: var(--dpk-paper-inset);
   }
 </style>
 </head>
@@ -555,66 +625,72 @@
     </dpk-view-plain>
   </dpk-page>
 
-  <dpk-page name="chat" label="Chat">
+  <dpk-page name="messages" label="メッセージ">
     <dpk-view-plain>
-      <script type="application/json">{ "title": "Chat" }</script>
-      <div slot="main" id="chat"></div>
+      <script type="application/json">{ "title": "メッセージ" }</script>
+      <div slot="main" id="messages"></div>
     </dpk-view-plain>
   </dpk-page>
 </dpk-app>
 
 <!--
   パーソナルダッシュボードのデータは、この要素の中にだけ JSON Lines (1 行 1 件、kind は plan・task・session・link・message) で置く。
-  plan は 1 日の計画で、goal (その日のゴールを 1 文) と steps (after に先に終える step の id、critical にクリティカルパスか) を持つ。
+  plan は 1 日の計画で、goal (その日のゴールを 1 文) と steps (after に先に終える step の id、critical にクリティカルパスか、
+  owner に進める人 (me か agent)、time に時間帯 (10:30 か 10:30-12:00)、type に種類 (task・reply・meeting)) を持つ。
+  task の column は todo (未着手)・doing (エージェント作業中)・human (自分待ち)・review (他の人のレビューや回答待ち)・done・archived。
+  plan・step・task の change (added か changed) は本人の確認待ちの提案を表し、色を付けて示す。確認が済んだら change を外す。
   link は自分が関わったドキュメント、message は自分が関わったメッセージで、どちらも url で元のサービスを開く。
-  message は source と room (チャンネルやスレッドの名前) の組で会話にまとめ、mine が true なら自分の発言とする。
+  link の group は関連するドキュメントをまとめる見出しで、group のない link は URL と source から決まる種類でまとめる。
+  message の text は会話の要約、nextAction は本人の次の行動で、room はチャンネルやスレッドの名前。
+  message の status は todo (本人の対応待ち)・done (対応済み)・none (本人の対応が要らない: 他者待ちや共有のみ) で、既定は todo。
+  session の url はセッションを開く URI (https や orca:// のような独自スキーム) で、あれば行から開ける。
+  本人がページで行うタスクのアーカイブとメッセージの対応状況は、データを書き換えずにブラウザの localStorage に残る。
   ホストに上げた後は、ah dashboard が出す行単位の置き換えで更新する。行の並びは新しいものが上。
   タスクとセッションの対応は session の taskId と parentSessionId だけが持つ。
   カードの担当 (要確認・エージェント・自分) は保存せず、列とセッションの状態から導く。
   以下はテンプレート確認用のダミーデータである。
 -->
 <script type="application/jsonl" id="dashboard-data">
-{"kind":"session","id":"claude-code:700c0245-7385-4fdd-8606-bbecb96c18b1","runtime":"claude-code","model":"claude-opus-5-5","repo":"d-kimuson/dotfiles","cwd":"~/.local/share/chezmoi","title":"ダッシュボードのテンプレートを作る","status":"active","taskId":"ah-dashboard","parentSessionId":null,"startedAt":"2026-12-08T06:57:00+09:00","updatedAt":"2026-12-08T09:30:00+09:00"}
+{"kind":"session","id":"claude-code:700c0245-7385-4fdd-8606-bbecb96c18b1","runtime":"claude-code","model":"claude-opus-5-5","repo":"d-kimuson/dotfiles","cwd":"~/.local/share/chezmoi","url":"orca://session/700c0245","title":"ダッシュボードのテンプレートを作る","status":"active","taskId":"ah-dashboard","parentSessionId":null,"startedAt":"2026-12-08T06:57:00+09:00","updatedAt":"2026-12-08T09:30:00+09:00"}
 {"kind":"session","id":"pi:2f6d1c80","runtime":"pi","model":"opencode-go/deepseek-v4.1-flash","repo":"d-kimuson/dotfiles","cwd":"~/.local/share/chezmoi","title":"kit の Kanban の data プロパティを調べる","status":"done","taskId":"ah-dashboard","parentSessionId":"claude-code:700c0245-7385-4fdd-8606-bbecb96c18b1","startedAt":"2026-12-08T08:00:00+09:00","updatedAt":"2026-12-08T08:20:00+09:00"}
 {"kind":"session","id":"codex:019a7e3b","runtime":"codex","model":"gpt-5.5-codex","repo":"d-kimuson/dotfiles","cwd":"~/repos/dotfiles/review-dashboard","title":"ダッシュボードの差分をレビューする","status":"active","taskId":"ah-dashboard","parentSessionId":"claude-code:700c0245-7385-4fdd-8606-bbecb96c18b1","startedAt":"2026-12-08T09:10:00+09:00","updatedAt":"2026-12-08T09:25:00+09:00"}
 {"kind":"session","id":"pi:3b90e7d1","runtime":"pi","model":"opencode-go/deepseek-v4.1-flash","repo":"d-kimuson/dotfiles","cwd":"~/repos/dotfiles/review-dashboard","title":"レビュー指摘の再現手順を確かめる","status":"active","taskId":"ah-dashboard","parentSessionId":"codex:019a7e3b","startedAt":"2026-12-08T09:20:00+09:00","updatedAt":"2026-12-08T09:28:00+09:00"}
 {"kind":"session","id":"pi:8c41aa02","runtime":"pi","model":"opencode-go/deepseek-v4.1-flash","repo":"d-kimuson/claude-code-generic-env","cwd":"~/repos/claude-code-generic-env/readme-abstract-user-scope","title":"README のユーザースコープの節を書き直す","status":"waiting","taskId":"readme-cleanup","parentSessionId":null,"startedAt":"2026-12-08T07:00:00+09:00","updatedAt":"2026-12-08T07:40:00+09:00"}
 {"kind":"session","id":"claude-code:session_01HqWeb","runtime":"claude-code","model":"claude-sonnet-5-5","repo":"d-kimuson/dotfiles","cwd":"/workspace/dotfiles","title":"orca transport の手順を検証する","status":"done","taskId":"orca-transport","parentSessionId":null,"startedAt":"2026-12-07T20:00:00+09:00","updatedAt":"2026-12-07T22:00:00+09:00"}
 {"kind":"session","id":"claude-code:5b2e9f10","runtime":"claude-code","model":"claude-haiku-5-5","repo":null,"cwd":"~","title":"zsh の補完が遅い原因を調べる","status":"active","taskId":null,"parentSessionId":null,"startedAt":"2026-12-08T09:00:00+09:00","updatedAt":"2026-12-08T09:28:00+09:00"}
-{"kind":"plan","id":"2026-12-08","date":"2026-12-08","goal":"ダッシュボードの作り直しを PR のレビューに出せる状態にする","steps":[{"id":"template","title":"テンプレートを仕上げる","taskId":"ah-dashboard","after":[],"critical":true},{"id":"review","title":"差分のレビューを受ける","taskId":"ah-dashboard","after":["template"],"critical":true},{"id":"receipts","title":"領収書を整理する","taskId":"tax-receipts","after":[],"critical":false},{"id":"pr","title":"PR を出す","taskId":"ah-dashboard","after":["review"],"critical":true},{"id":"bench","title":"新しいモデルの計測を流す","taskId":"local-llm-bench","after":[],"critical":false}]}
+{"kind":"plan","id":"2026-12-08","date":"2026-12-08","goal":"ダッシュボードの作り直しを PR のレビューに出せる状態にする","steps":[{"id":"template","title":"テンプレートを仕上げる","type":"task","taskId":"ah-dashboard","after":[],"critical":true,"owner":"agent"},{"id":"review","title":"差分のレビューを受ける","type":"meeting","taskId":"ah-dashboard","after":["template"],"critical":true,"owner":"me","time":"13:00-14:00"},{"id":"receipts","title":"領収書を整理する","type":"task","taskId":"tax-receipts","after":[],"critical":false,"owner":"me","time":"10:00-10:30","change":"added"},{"id":"pr","title":"PR を出す","type":"task","taskId":"ah-dashboard","after":["review"],"critical":true,"owner":"me","time":"16:00"},{"id":"reply-tanaka","title":"tanaka さんに通知の扱いを返信する","type":"reply","taskId":"ah-dashboard","after":[],"critical":false,"owner":"me","time":"11:00"},{"id":"bench","title":"新しいモデルの計測を流す","type":"task","taskId":"local-llm-bench","after":[],"critical":false,"owner":"agent","change":"changed"}]}
 {"kind":"task","id":"ah-dashboard","number":1,"title":"パーソナルダッシュボードを作り直す","description":"セッションの登録とタスクの Kanban を 1 つのページにまとめる。","column":"doing","today":false,"tags":["dotfiles"],"start":null,"due":"2026-12-12","links":[{"url":"https://github.com/example/dotfiles/pull/42","label":"PR #42"}],"log":[{"at":"2026-12-08 08:10","author":"claude-code","text":"テンプレートの構成を決めた"},{"at":"2026-12-08 09:20","author":"本人","text":"dev-process-kit の最新版を使う"}]}
 {"kind":"task","id":"orca-transport","number":2,"title":"orca transport のコマンド例を整える","description":"","column":"done","today":false,"tags":["dotfiles"],"start":null,"due":null,"links":[],"log":[{"at":"2026-12-07 22:00","author":"claude-code","text":"3 パターンを pi で検証して完了"}]}
-{"kind":"task","id":"readme-cleanup","number":3,"title":"generic-env の README を整理する","description":"ユーザースコープの説明を抽象化する。","column":"human","today":false,"tags":["generic-env"],"start":null,"due":null,"links":[],"log":[{"at":"2026-12-08 07:40","author":"pi","text":"書き直しを終えた。レビュー待ち"}]}
+{"kind":"task","id":"readme-cleanup","number":3,"title":"generic-env の README を整理する","description":"ユーザースコープの説明を抽象化する。","column":"review","today":false,"tags":["generic-env"],"start":null,"due":null,"links":[],"log":[{"at":"2026-12-08 07:40","author":"pi","text":"書き直しを終えた。レビュー待ち"}]}
 {"kind":"task","id":"tax-receipts","number":4,"title":"11 月分の領収書を整理する","description":"","column":"doing","today":false,"tags":["事務"],"start":null,"due":"2026-12-10","links":[],"log":[]}
-{"kind":"task","id":"local-llm-bench","number":5,"title":"ローカル LLM の新しいモデルを計測する","description":"","column":"todo","today":true,"tags":["local-llm"],"start":null,"due":null,"links":[],"log":[]}
+{"kind":"task","id":"local-llm-bench","number":5,"title":"ローカル LLM の新しいモデルを計測する","description":"","column":"todo","today":true,"tags":["local-llm"],"start":null,"due":null,"links":[],"log":[],"change":"changed"}
 {"kind":"task","id":"zsh-review","number":6,"title":"zsh の起動時間を見直す","description":"","column":"todo","today":false,"tags":["dotfiles"],"start":"2026-12-15","due":null,"links":[],"log":[]}
-{"kind":"task","id":"gpu-choice","number":7,"title":"ローカル LLM 用の GPU を選ぶ","description":"候補は 2 つまで絞った。予算を決めるまで進めない。","column":"human","today":false,"tags":["local-llm"],"start":null,"due":null,"links":[],"log":[]}
-{"kind":"link","id":"gdoc:1aB2cD","url":"https://docs.google.com/document/d/1aB2cD/edit","title":"ダッシュボードの情報設計メモ","source":"google-docs","role":"author","taskId":"ah-dashboard","at":"2026-12-08T09:10:00+09:00"}
+{"kind":"task","id":"gpu-choice","number":7,"title":"ローカル LLM 用の GPU を選ぶ","description":"候補は 2 つまで絞った。予算を決めるまで進めない。","column":"human","today":false,"tags":["local-llm"],"start":null,"due":null,"links":[],"log":[],"change":"added"}
+{"kind":"link","id":"gdoc:1aB2cD","url":"https://docs.google.com/document/d/1aB2cD/edit","title":"ダッシュボードの情報設計メモ","source":"google-docs","role":"author","group":"方針案: ダッシュボードの作り直し","taskId":"ah-dashboard","at":"2026-12-08T09:10:00+09:00"}
 {"kind":"link","id":"github:example/dotfiles#42","url":"https://github.com/example/dotfiles/pull/42","title":"feat(agents-harness): personal dashboard","source":"github","role":"author","taskId":"ah-dashboard","at":"2026-12-08T08:40:00+09:00"}
-{"kind":"link","id":"claude-docs:9f8e","url":"https://claude.ai/artifact/9f8e","title":"Antigravity CLI の quota 調査","source":"claude-docs","role":"edit","taskId":null,"at":"2026-12-08T07:30:00+09:00"}
+{"kind":"link","id":"claude-docs:9f8e","url":"https://claude.ai/artifact/9f8e","title":"Antigravity CLI の quota 調査","source":"claude-docs","role":"edit","group":"方針案: ダッシュボードの作り直し","taskId":null,"at":"2026-12-08T07:30:00+09:00"}
 {"kind":"link","id":"gsheet:3eF4","url":"https://docs.google.com/spreadsheets/d/3eF4/edit","title":"GPU 比較表","source":"google-sheets","role":"comment","taskId":"gpu-choice","at":"2026-12-07T21:15:00+09:00"}
 {"kind":"link","id":"github:example/generic-env#7","url":"https://github.com/example/generic-env/pull/7","title":"docs: abstract user scope in README","source":"github","role":"review","taskId":"readme-cleanup","at":"2026-12-07T18:00:00+09:00"}
 {"kind":"link","id":"notion:5a6b","url":"https://www.notion.so/5a6b","title":"11 月の経費メモ","source":"notion","role":"view","taskId":"tax-receipts","at":"2026-12-05T12:00:00+09:00"}
-{"kind":"message","id":"slack:C01/1733620000.1","url":"https://example.slack.com/archives/C01/p1733620000000100","source":"slack","room":"#dev-dotfiles","author":"tanaka","mine":false,"text":"ダッシュボードの Kanban、担当の色分けがわかりやすいですね。要確認だけ通知できたりしますか？","taskId":"ah-dashboard","at":"2026-12-08T09:05:00+09:00"}
-{"kind":"message","id":"slack:C01/1733620300.2","url":"https://example.slack.com/archives/C01/p1733620300000200","source":"slack","room":"#dev-dotfiles","author":"自分","mine":true,"text":"今は見た目だけです。通知は ah dashboard 側でやるか検討します","taskId":"ah-dashboard","at":"2026-12-08T09:12:00+09:00"}
-{"kind":"message","id":"slack:C01/1733620900.3","url":"https://example.slack.com/archives/C01/p1733620900000300","source":"slack","room":"#dev-dotfiles","author":"tanaka","mine":false,"text":"了解です 🙏","taskId":"ah-dashboard","at":"2026-12-08T09:20:00+09:00"}
-{"kind":"message","id":"github:example/generic-env#7/c1","url":"https://github.com/example/generic-env/pull/7#issuecomment-1","source":"github","room":"generic-env#7","author":"suzuki","mine":false,"text":"ユーザースコープの節、例を 1 つ足してもらえると読みやすいです。","taskId":"readme-cleanup","at":"2026-12-07T19:30:00+09:00"}
-{"kind":"message","id":"github:example/generic-env#7/c2","url":"https://github.com/example/generic-env/pull/7#issuecomment-2","source":"github","room":"generic-env#7","author":"自分","mine":true,"text":"足しました。確認お願いします","taskId":"readme-cleanup","at":"2026-12-07T20:10:00+09:00"}
-{"kind":"message","id":"gmail:18c2","url":"https://mail.google.com/mail/u/0/#inbox/18c2","source":"gmail","room":"GPU の見積もり","author":"shop@example.com","mine":false,"text":"お見積もりの件、2 構成分を添付しました。ご確認ください。","taskId":"gpu-choice","at":"2026-12-07T16:00:00+09:00"}
+{"kind":"message","id":"slack:C01/1733620000.1","url":"https://example.slack.com/archives/C01/p1733620000000100","source":"slack","room":"#dev-dotfiles","author":"tanaka","mine":false,"text":"tanaka さんから、Kanban の要確認だけを通知できないかと質問","nextAction":"通知を ah dashboard 側で扱うかを決めて返信する","taskId":"ah-dashboard","status":"todo","at":"2026-12-08T09:05:00+09:00"}
+{"kind":"message","id":"github:example/generic-env#7/c1","url":"https://github.com/example/generic-env/pull/7#issuecomment-1","source":"github","room":"generic-env#7","author":"suzuki","mine":false,"text":"README のユーザースコープの節に例を足すよう指摘があり、足して再レビューを依頼した","nextAction":null,"taskId":"readme-cleanup","status":"done","at":"2026-12-07T20:10:00+09:00"}
+{"kind":"message","id":"gmail:18c2","url":"https://mail.google.com/mail/u/0/#inbox/18c2","source":"gmail","room":"GPU の見積もり","author":"shop@example.com","mine":false,"text":"販売店から 2 構成分の見積もりが届いた","nextAction":"予算を決めて構成を 1 つに絞る","taskId":"gpu-choice","status":"todo","at":"2026-12-07T16:00:00+09:00"}
+{"kind":"message","id":"slack:C02/1733530000.2","url":"https://example.slack.com/archives/C02/p1733530000000200","source":"slack","room":"#team","author":"yamada","mine":false,"text":"yamada さんが来週の定例の資料を共有した","nextAction":null,"taskId":null,"status":"none","at":"2026-12-07T11:00:00+09:00"}
 {"kind":"task","id":"old-task","number":8,"title":"アーカイブ済みのタスク","description":"","column":"archived","today":false,"tags":[],"start":null,"due":null,"links":[],"log":[]}
 </script>
 
 <script type="module">
   // データ (#dashboard-data) から、Kanban の base data と、セッションの一覧・パネルの表示を作る。
   const COLUMNS = [
-    { id: "todo", label: "Todo", color: "gray" },
-    { id: "doing", label: "進行中", color: "blue" },
-    { id: "human", label: "人間待ち", color: "amber", description: "本人の判断・確認・作業がないと進まないもの" },
-    { id: "done", label: "Done", color: "green", done: true },
+    { id: "todo", label: "未着手", color: "gray" },
+    { id: "doing", label: "エージェント作業中", color: "blue" },
+    { id: "human", label: "自分待ち", color: "amber" },
+    { id: "review", label: "レビュー待ち", color: "violet" },
+    { id: "done", label: "完了", color: "green", done: true },
   ];
   // カードの担当は「次に誰が動くか」を示す。保存せず、列とセッションの状態から導く。
   const MEMBERS = [
-    { id: "review", name: "要確認", tone: "amber" },
+    { id: "check", name: "要確認", tone: "amber" },
     { id: "agent", name: "エージェント", tone: "blue" },
     { id: "me", name: "自分", tone: "violet" },
   ];
@@ -624,35 +700,129 @@
     done: { label: "完了", order: 2 },
   };
 
-  function loadData() {
-    const records = document
+  function loadRecords() {
+    return document
       .getElementById("dashboard-data")
       .textContent.split("\n")
       .filter((line) => line.trim() !== "")
       .map((line) => JSON.parse(line));
+  }
+
+  // message の対応状況。表示の順にも使う。
+  const MESSAGE_STATUS = {
+    todo: { label: "対応待ち", icon: "arrow" },
+    none: { label: "対応不要", icon: "eye" },
+    done: { label: "対応済み", icon: "done" },
+  };
+  const messageStatusOf = (m) => (MESSAGE_STATUS[m.status] ? m.status : m.handled === true ? "done" : "todo");
+
+  // ページはサーバを持たないので、本人の操作 (タスクのアーカイブ、メッセージの対応状況) はこのブラウザの localStorage に
+  // record の id ごとに残す。localStorage が使えないときは、操作をそのページを開いている間だけ保つ。
+  // 以前の handled (true か false) は status (done か todo) として読む。
+  const LOCAL_KEY = "personal-dashboard:actions";
+  let localActions = (() => {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(LOCAL_KEY) ?? "{}");
+      const legacy = Object.fromEntries(Object.entries(parsed.handled ?? {}).map(([id, v]) => [id, v ? "done" : "todo"]));
+      return { archived: parsed.archived ?? {}, status: { ...legacy, ...(parsed.status ?? {}) } };
+    } catch {
+      return { archived: {}, status: {} };
+    }
+  })();
+  function saveLocal(kind, ids, value) {
+    localActions = { ...localActions, [kind]: { ...localActions[kind] } };
+    for (const id of ids) localActions[kind][id] = value;
+    try {
+      localStorage.setItem(LOCAL_KEY, JSON.stringify(localActions));
+    } catch {
+      // 保存できなくても、開いている間は操作を反映する
+    }
+  }
+
+  function loadData(records) {
+    const isTask = (r) => r.kind === "task";
     return {
-      tasks: records.filter((r) => r.kind === "task"),
+      tasks: records.filter(isTask).map((t) => (localActions.archived[t.id] ? { ...t, column: "archived" } : t)),
       sessions: records.filter((r) => r.kind === "session"),
       links: records.filter((r) => r.kind === "link"),
-      messages: records.filter((r) => r.kind === "message"),
+      messages: records
+        .filter((r) => r.kind === "message")
+        .map((m) => ({ ...m, status: MESSAGE_STATUS[localActions.status[m.id]] ? localActions.status[m.id] : messageStatusOf(m) })),
       plans: records.filter((r) => r.kind === "plan"),
     };
   }
 
-  // 外部サービスの表示名と色。ここにないサービスは source の値をそのまま出す。
+  // 外部サービスの表示名・色・アイコン。ここにないサービスは source の値と地球のアイコンで出す。
   const SOURCES = {
-    "google-docs": { label: "Docs", tone: "blue" },
-    "google-sheets": { label: "Sheets", tone: "green" },
-    "google-slides": { label: "Slides", tone: "amber" },
-    "claude-docs": { label: "Claude", tone: "amber" },
-    notion: { label: "Notion" },
-    github: { label: "GitHub", tone: "violet" },
-    figma: { label: "Figma", tone: "red" },
-    slack: { label: "Slack", tone: "violet" },
-    gmail: { label: "Gmail", tone: "red" },
+    "google-docs": { label: "Docs", tone: "blue", icon: "doc" },
+    "google-sheets": { label: "Sheets", tone: "green", icon: "sheet" },
+    "google-slides": { label: "Slides", tone: "amber", icon: "slides" },
+    gdrive: { label: "Drive", tone: "blue", icon: "doc" },
+    "claude-docs": { label: "Claude", tone: "amber", icon: "sparkle" },
+    "claude-artifact": { label: "Claude", tone: "amber", icon: "sparkle" },
+    "career-saku": { label: "saku", tone: "violet", icon: "globe" },
+    notion: { label: "Notion", icon: "book" },
+    github: { label: "GitHub", icon: "pr" },
+    figma: { label: "Figma", tone: "red", icon: "pen" },
+    slack: { label: "Slack", tone: "slack", icon: "slack" },
+    gmail: { label: "Gmail", tone: "red", icon: "mail" },
+    mail: { label: "メール", tone: "red", icon: "mail" },
   };
+  // Google のファイルは source が Drive でも URL から種類が分かる
+  const GOOGLE_KINDS = [
+    ["/spreadsheets/", "google-sheets"],
+    ["/presentation/", "google-slides"],
+    ["/document/", "google-docs"],
+  ];
+  function sourceOf(source, url) {
+    const kind = url.includes("docs.google.com") ? GOOGLE_KINDS.find(([path]) => url.includes(path)) : null;
+    return SOURCES[kind ? kind[1] : source] ?? { label: source, icon: "globe" };
+  }
   // link の role: 自分がそのドキュメントにどう関わったか
-  const ROLES = { author: "作成", edit: "編集", review: "レビュー", comment: "コメント", view: "閲覧" };
+  const ROLES = {
+    author: { label: "作成", icon: "filePlus" },
+    edit: { label: "編集", icon: "pen" },
+    review: { label: "レビュー", icon: "check" },
+    comment: { label: "コメント", icon: "chat" },
+    view: { label: "閲覧", icon: "eye" },
+  };
+  const ICONS = {
+    doc: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/>',
+    filePlus: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15h6"/>',
+    sheet: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/>',
+    slides: '<rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 22h8M12 18v4"/>',
+    pr: '<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M6 8.5v7M18 15.5V9a3 3 0 0 0-3-3h-4"/><path d="m13 3-2 3 2 3"/>',
+    chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+    mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>',
+    sparkle: '<path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4z"/><path d="M19 17v4M17 19h4"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+    pen: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+    book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>',
+    check: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+    eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    slack:
+      '<g stroke="none"><rect x="3" y="7.2" width="11" height="3.4" rx="1.7" fill="#36C5F0"/><rect x="13.4" y="3" width="3.4" height="11" rx="1.7" fill="#2EB67D"/>' +
+      '<rect x="10" y="13.4" width="11" height="3.4" rx="1.7" fill="#ECB22E"/><rect x="7.2" y="10" width="3.4" height="11" rx="1.7" fill="#E01E5A"/></g>',
+    archive: '<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>',
+    task: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
+    reply: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v5"/>',
+    meeting: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+    done: '<path d="m5 12 5 5 9-10"/>',
+    undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
+  };
+  function svgIcon(name) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "1.8");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("aria-hidden", "true");
+    svg.innerHTML = ICONS[name];
+    return svg;
+  }
 
   // ---- 表示用の小さな関数 ----
 
@@ -671,6 +841,9 @@
     }
     return el;
   }
+
+  const CHANGE_LABELS = { added: "追加", changed: "変更" };
+  const changeLabel = (change) => (change ? h("span", { class: "pd-change-label", "data-change": change }, CHANGE_LABELS[change]) : null);
 
   const shortDate = (ymd) => ymd.slice(5).replace("-", "/").replace(/^0/, "");
   const dateTime = (iso) => {
@@ -706,11 +879,11 @@
     STATUS[a.status].order - STATUS[b.status].order || b.updatedAt.localeCompare(a.updatedAt);
 
   // 担当: 待ちのセッションがあれば要確認、動いているセッションがあればエージェント、
-  // どちらもなく進行中か人間待ちなら自分。Todo と Done は担当なし。
+  // どちらもなければ自分。未着手・レビュー待ち・完了は担当なし。
   function ownerOf(task, idx) {
-    if (task.column === "todo" || task.column === "done") return null;
+    if (!["doing", "human"].includes(task.column)) return null;
     const list = idx.byTask.get(task.id) ?? [];
-    if (list.some((s) => s.status === "waiting")) return "review";
+    if (list.some((s) => s.status === "waiting")) return "check";
     if (list.some((s) => s.status === "active")) return "agent";
     return "me";
   }
@@ -727,6 +900,7 @@
       if (!column) continue; // archived は Kanban に出さない
       const tags = [...task.tags];
       if (task.column === "todo" && task.today) tags.unshift("今日やる");
+      if (task.change) tags.unshift(CHANGE_LABELS[task.change]);
       if (task.due) tags.push(`期日 ${shortDate(task.due)}`);
       if (task.start) tags.push(`着手可能 ${shortDate(task.start)}`);
       const card = { id: task.id, number: task.number, title: task.title, tags };
@@ -739,24 +913,36 @@
     return { members: MEMBERS, columns };
   }
 
-  // kit は最初の JSON 子要素を base data として読むので、kit を読み込む前に差し込む。
+  // kit は最初の JSON 子要素を base data として読み、中身が変わると読み直す。
   function setBaseData(element, value) {
-    const script = document.createElement("script");
-    script.type = "application/json";
+    let script = element.querySelector(':scope > script[type="application/json"]');
+    if (!script) {
+      script = document.createElement("script");
+      script.type = "application/json";
+      element.prepend(script);
+    }
     script.textContent = JSON.stringify(value).replace(/<\/script/gi, "<\\/script");
-    element.prepend(script);
   }
 
   // ---- セッションの木 ----
 
-  // 同じ集合の中で親子を木にし、表示順に平らにする。親が集合の外にいるセッションは根に置く。
+  // 同じ集合の中で親子を木にし、表示順に平らにする。親が集合の外にいるか、自分自身か、親をたどると自分に戻る
+  // セッションは根に置き、どのセッションも必ず 1 行になるようにする。
   // rails[i] は、深さ i+1 の祖先の後ろに兄弟が続くか (縦の罫線を引き続けるか) を表す。
   function flatten(list) {
-    const ids = new Set(list.map((s) => s.id));
+    const parents = new Map(list.map((s) => [s.id, s.parentSessionId]));
+    const isRoot = (s) => {
+      const seen = new Set();
+      for (let id = s.parentSessionId; parents.has(id) && !seen.has(id); id = parents.get(id)) {
+        if (id === s.id) return true;
+        seen.add(id);
+      }
+      return !parents.has(s.parentSessionId);
+    };
     const children = new Map();
     const roots = [];
     for (const s of [...list].sort(bySessionOrder)) {
-      if (s.parentSessionId && ids.has(s.parentSessionId)) {
+      if (!isRoot(s)) {
         if (!children.has(s.parentSessionId)) children.set(s.parentSessionId, []);
         children.get(s.parentSessionId).push(s);
       } else {
@@ -782,6 +968,19 @@
       flatten(list).map((row) => sessionRow(row, idx, { inPanel })),
     );
   }
+
+  // session の url はスキームのある URI に限る。スクリプトを実行するスキームは開かない。
+  const isOpenableUri = (url) =>
+    typeof url === "string" && /^[a-z][a-z0-9+.-]*:\S+$/i.test(url) && !/^(javascript|data|vbscript):/i.test(url);
+  const sessionOpen = (url) => {
+    if (!isOpenableUri(url)) return null;
+    const web = /^https?:/i.test(url);
+    return h(
+      "a",
+      { class: "pd-open", href: url, target: web ? "_blank" : null, rel: web ? "noopener" : null, onclick: (e) => e.stopPropagation() },
+      web ? "開く ↗" : "開く",
+    );
+  };
 
   function sessionRow({ session: s, depth, rails, last }, idx, { inPanel }) {
     const parent = s.parentSessionId ? idx.sessions.get(s.parentSessionId) : null;
@@ -849,7 +1048,7 @@
               !inPanel && s.cwd && h("span", { class: "pd-cwd" }, s.cwd),
             ),
           ),
-          h("span", { class: "pd-when" }, ago(s.updatedAt)),
+          h("span", { class: "pd-end" }, h("span", { class: "pd-when" }, ago(s.updatedAt)), sessionOpen(s.url)),
         ),
         detail,
       ),
@@ -914,10 +1113,9 @@
     );
   }
 
-  // ---- Links と Chat で共通の部品 ----
+  // ---- Links とメッセージで共通の部品 ----
 
-  const sourceMark = (source) =>
-    h("span", { class: "pd-source", "data-tone": SOURCES[source]?.tone }, SOURCES[source]?.label ?? source);
+  const sourceIcon = (info) => h("span", { class: "pd-icon", "data-tone": info.tone, title: info.label }, svgIcon(info.icon));
   const openLink = (url, label = "開く ↗") => h("a", { class: "pd-open", href: url, target: "_blank", rel: "noopener" }, label);
   const taskLink = (taskId, idx) => {
     const task = taskId ? idx.tasks.get(taskId) : null;
@@ -938,20 +1136,142 @@
     if (diff === 1) return "昨日";
     return `${d.getMonth() + 1}/${d.getDate()}`;
   };
-  // 選択中の source だけを表示するチップ。null はすべて。
-  function sourceChips(sources, current, onSelect) {
-    return h(
-      "div",
-      { class: "pd-chips" },
-      [null, ...sources].map((s) =>
-        h("button", { class: "pd-chip", "aria-pressed": String(current === s), onclick: () => onSelect(s) }, s ? (SOURCES[s]?.label ?? s) : "すべて"),
-      ),
-    );
+  function groupByDay(items) {
+    const days = new Map();
+    for (const item of [...items].sort((a, b) => b.at.localeCompare(a.at))) {
+      const day = dayLabel(item.at);
+      if (!days.has(day)) days.set(day, []);
+      days.get(day).push(item);
+    }
+    return [...days.entries()];
+  }
+  const matches = (query, ...texts) => {
+    const q = query.trim().toLowerCase();
+    return q === "" || texts.some((t) => t && t.toLowerCase().includes(q));
+  };
+
+  // 検索欄と、任意で source のチップ・状態の切り替えで一覧を絞る。検索の入力中は欄を作り直さず、一覧だけを描き直す。
+  // 絞り込みの状態はページを描き直しても保つ。segment は 1 つだけ選ぶ状態の絞り込み (メッセージの対応状況)。
+  const filterStates = new Map();
+  function filterablePage(root, { items, chips: chipsOf, segment, emptyText, textsOf, renderList }) {
+    if (!filterStates.has(root.id)) filterStates.set(root.id, { source: null, query: "", segment: segment?.initial ?? null });
+    const state = filterStates.get(root.id);
+    const list = h("div", {});
+    const sources = chipsOf ? [...new Set(items.map(chipsOf.keyOf))] : [];
+    if (state.source !== null && !sources.includes(state.source)) state.source = null;
+    const chips = chipsOf && h("div", { class: "pd-chips" });
+    const segmentEl = segment && h("div", { class: "pd-segment", role: "group" });
+    const base = () =>
+      items.filter((i) => (!state.source || chipsOf.keyOf(i) === state.source) && matches(state.query, ...textsOf(i)));
+    const drawChips = () =>
+      chips?.replaceChildren(
+        ...[null, ...sources].map((s) =>
+          h(
+            "button",
+            {
+              class: "pd-chip",
+              "aria-pressed": String(state.source === s),
+              onclick: () => {
+                state.source = s;
+                draw();
+              },
+            },
+            s ? chipsOf.labelOf(s) : "すべて",
+          ),
+        ),
+      );
+    const drawSegment = (candidates) =>
+      segmentEl?.replaceChildren(
+        ...segment.options.map(({ id, label, all }) =>
+          h(
+            "button",
+            {
+              "aria-pressed": String(state.segment === id),
+              onclick: () => {
+                state.segment = id;
+                draw();
+              },
+            },
+            label,
+            h("span", { class: "pd-num" }, String(all ? candidates.length : candidates.filter((i) => segment.keyOf(i) === id).length)),
+          ),
+        ),
+      );
+    const draw = () => {
+      const candidates = base();
+      const showAll = !segment || segment.options.find((o) => o.id === state.segment)?.all;
+      const visible = showAll ? candidates : candidates.filter((i) => segment.keyOf(i) === state.segment);
+      drawChips();
+      drawSegment(candidates);
+      list.replaceChildren(...(visible.length > 0 ? renderList(visible) : [h("p", { class: "pd-muted" }, emptyText)]));
+    };
+    const search = h("input", {
+      class: "pd-search",
+      type: "search",
+      placeholder: "検索",
+      "aria-label": "検索",
+      value: state.query,
+      oninput: (e) => {
+        state.query = e.target.value;
+        draw();
+      },
+    });
+    draw();
+    root.replaceChildren(h("div", { class: "pd-toolbar" }, segmentEl, search, chips), list);
   }
 
   // ---- Overview のページ ----
 
-  // 最新の日の計画を、ゴールの 1 文と step の依存関係の図で示す。クリティカルパスの step と線を強調する。
+  // step を格子に置く。列は依存の深さ (先に終える step の数)、行は依存でつながった step の組ごとにまとめ、
+  // 先行する step と同じ行に続けて置く。クリティカルパスを含む組を上に、時刻の早い組をその次に並べる。
+  function placeSteps(steps) {
+    const byId = new Map(steps.map((s) => [s.id, s]));
+    const before = (s) => s.after.filter((id) => byId.has(id));
+    const depth = new Map(steps.map((s) => [s.id, 0]));
+    for (let i = 0; i < steps.length; i++) {
+      for (const s of steps) depth.set(s.id, Math.max(0, ...before(s).map((id) => Math.min(depth.get(id) + 1, steps.length))));
+    }
+    const groupOf = new Map(steps.map((s) => [s.id, s.id]));
+    const find = (id) => (groupOf.get(id) === id ? id : find(groupOf.get(id)));
+    for (const s of steps) for (const id of before(s)) groupOf.set(find(id), find(s.id));
+    const groups = new Map();
+    steps.forEach((s, order) => {
+      const key = find(s.id);
+      if (!groups.has(key)) groups.set(key, { steps: [], order, critical: false, time: "99" });
+      const g = groups.get(key);
+      g.steps.push(s);
+      g.critical ||= s.critical;
+      if (s.time && s.time < g.time) g.time = s.time;
+    });
+    const ordered = [...groups.values()].sort((a, b) => Number(b.critical) - Number(a.critical) || a.time.localeCompare(b.time) || a.order - b.order);
+    const cells = new Map();
+    let base = 1;
+    for (const g of ordered) {
+      const taken = new Set();
+      let bottom = base;
+      const sorted = [...g.steps].sort((a, b) => depth.get(a.id) - depth.get(b.id) || Number(b.critical) - Number(a.critical));
+      for (const s of sorted) {
+        const col = depth.get(s.id) + 1;
+        const prev = before(s).map((id) => cells.get(id)).find(Boolean);
+        let row = prev ? prev.row : base;
+        while (taken.has(`${col}:${row}`)) row++;
+        taken.add(`${col}:${row}`);
+        cells.set(s.id, { col, row });
+        bottom = Math.max(bottom, row);
+      }
+      base = bottom + 1;
+    }
+    return cells;
+  }
+
+  const OWNERS = { me: "自分", agent: "Agent" };
+  const STEP_TYPES = {
+    task: { label: "作業", icon: "task" },
+    reply: { label: "返信", icon: "reply" },
+    meeting: { label: "会議", icon: "meeting" },
+  };
+
+  // 最新の日の計画を、ゴールの 1 文と step の依存関係の図で示す。
   function renderOverviewPage(data, idx) {
     const root = document.getElementById("overview");
     const plan = [...data.plans].sort((a, b) => b.date.localeCompare(a.date))[0];
@@ -960,165 +1280,208 @@
       return;
     }
     const steps = new Map(plan.steps.map((s) => [s.id, s]));
-    const node = (s) =>
-      h(
+    const cells = placeSteps(plan.steps);
+    const node = (s) => {
+      const task = idx.tasks.get(s.taskId);
+      const type = STEP_TYPES[s.type];
+      const meta = [
+        type && h("span", { class: "pd-step-type", "data-type": s.type }, svgIcon(type.icon), type.label),
+        s.owner && h("span", { "data-owner": s.owner }, OWNERS[s.owner]),
+        s.time && h("span", { class: "pd-node-time" }, s.time.replace("-", "–")),
+        s.change && h("span", { class: "pd-change-label", "data-change": s.change }, CHANGE_LABELS[s.change]),
+      ].filter(Boolean);
+      return h(
         "dpk-diagram-node",
-        { id: `step-${s.id}`, tone: s.critical ? "accent" : "neutral" },
-        s.title,
-        idx.tasks.has(s.taskId) ? h("span", { class: "pd-step-task" }, `TASK-${idx.tasks.get(s.taskId).number}`) : null,
+        {
+          id: `step-${s.id}`,
+          col: String(cells.get(s.id).col),
+          row: String(cells.get(s.id).row),
+          "data-change": s.change,
+          "data-critical": s.critical,
+        },
+        h(
+          "span",
+          { class: "pd-node" },
+          meta.length > 0 && h("span", { class: "pd-node-meta" }, meta),
+          h("span", { class: "pd-node-title" }, s.title),
+          task && h("span", { class: "pd-node-task" }, `TASK-${task.number}`),
+        ),
       );
+    };
     const edges = plan.steps.flatMap((s) =>
-      (s.after ?? [])
+      s.after
         .filter((from) => steps.has(from))
-        .map((from) =>
-          h("dpk-diagram-edge", {
+        .map((from) => {
+          const critical = s.critical && steps.get(from).critical;
+          return h("dpk-diagram-edge", {
             id: `edge-${from}-${s.id}`,
             from: `step-${from}`,
             to: `step-${s.id}`,
-            tone: s.critical && steps.get(from).critical ? "accent" : "neutral",
-            emphasis: s.critical && steps.get(from).critical,
-          }),
-        ),
+            tone: critical ? "accent" : "neutral",
+            emphasis: critical,
+          });
+        }),
     );
-    const diagram = h("dpk-diagram", { id: `plan-${plan.date}`, label: `${plan.date} の進め方` }, plan.steps.map(node), edges);
+    const diagram = h(
+      "dpk-diagram",
+      { id: `plan-${plan.date}`, class: "pd-plan", layout: "grid", label: `${plan.date} の進め方` },
+      plan.steps.map(node),
+      edges,
+    );
     diagram.addEventListener("dpk-diagram-select", (e) => {
       const sel = e.detail.selection;
       const step = sel && sel.kind === "node" ? steps.get(sel.id.slice("step-".length)) : null;
       if (step && idx.tasks.has(step.taskId)) openTask(step.taskId);
     });
-    root.replaceChildren(h("h3", { class: "pd-day" }, plan.date), h("p", { class: "pd-goal" }, plan.goal), diagram);
+    root.replaceChildren(
+      h("h3", { class: "pd-day" }, plan.date),
+      h("p", { class: "pd-goal", "data-change": plan.change }, changeLabel(plan.change), plan.goal),
+      diagram,
+    );
   }
 
   // ---- Links のページ ----
 
-  let linkSource = null;
+  // group のない link は、URL と source から決まる種類でまとめる。並びはこの配列の順。
+  const LINK_KINDS = [
+    { label: "Pull Request", test: (l) => /github\.com\/[^/]+\/[^/]+\/pull\//.test(l.url) },
+    { label: "Issue", test: (l) => /github\.com\/[^/]+\/[^/]+\/issues\//.test(l.url) },
+    {
+      label: "saku/Artifact ページ",
+      test: (l) => ["career-saku", "claude-artifact", "claude-docs"].includes(l.source) || /career-saku|claude\.ai\/(code\/)?artifact\//.test(l.url),
+    },
+    {
+      label: "Google Docs/Sheets/Slides",
+      test: (l) => l.url.includes("docs.google.com") || ["google-docs", "google-sheets", "google-slides", "gdrive"].includes(l.source),
+    },
+    { label: "esa", test: (l) => l.source === "esa" || /\.esa\.io\//.test(l.url) },
+    { label: "その他", test: () => true },
+  ];
+  const linkGroupOf = (l) => l.group || LINK_KINDS.find((k) => k.test(l)).label;
+
+  // group を持つ link のまとまりを新しい順に先に並べ、その後に種類のまとまりを LINK_KINDS の順に並べる。
+  function groupLinks(items) {
+    const sorted = [...items].sort((a, b) => b.at.localeCompare(a.at));
+    const named = new Map();
+    const kinds = new Map(LINK_KINDS.map((k) => [k.label, []]));
+    for (const l of sorted) {
+      if (l.group) {
+        if (!named.has(l.group)) named.set(l.group, []);
+        named.get(l.group).push(l);
+      } else {
+        kinds.get(linkGroupOf(l)).push(l);
+      }
+    }
+    return [...named.entries(), ...[...kinds.entries()].filter(([, list]) => list.length > 0)];
+  }
 
   function renderLinksPage(data, idx) {
-    const root = document.getElementById("links");
-    const sources = [...new Set(data.links.map((l) => l.source))];
-    const list = data.links.filter((l) => !linkSource || l.source === linkSource).sort((a, b) => b.at.localeCompare(a.at));
-    const days = new Map();
-    for (const l of list) {
-      const day = dayLabel(l.at);
-      if (!days.has(day)) days.set(day, []);
-      days.get(day).push(l);
-    }
-    const toolbar = h(
-      "div",
-      { class: "pd-toolbar" },
-      sourceChips(sources, linkSource, (s) => {
-        linkSource = s;
-        renderLinksPage(data, idx);
-      }),
-    );
-    const sections = [...days.entries()].flatMap(([day, items]) => [
-      h("h3", { class: "pd-day" }, day),
-      h(
-        "ul",
-        { class: "pd-links" },
-        items.map((l) =>
+    const info = (l) => sourceOf(l.source, l.url);
+    filterablePage(document.getElementById("links"), {
+      items: data.links,
+      emptyText: "表示するリンクはない。",
+      textsOf: (l) => [l.title, l.source, l.group, linkGroupOf(l), info(l).label, ROLES[l.role]?.label],
+      renderList: (items) =>
+        groupLinks(items).map(([group, list]) =>
           h(
-            "li",
-            {},
+            "section",
+            { class: "pd-link-group" },
+            h("h3", { class: "pd-day" }, group, h("span", { class: "pd-count" }, String(list.length))),
             h(
-              "a",
-              { class: "pd-link-row", href: l.url, target: "_blank", rel: "noopener" },
-              sourceMark(l.source),
-              h(
-                "span",
-                { class: "pd-text" },
-                h("span", { class: "pd-title" }, l.title),
+              "ul",
+              { class: "pd-links" },
+              list.map((l) =>
                 h(
-                  "span",
-                  { class: "pd-meta" },
-                  h("span", { class: "pd-runtime pd-role" }, ROLES[l.role] ?? l.role),
-                  h("span", { class: "pd-cwd" }, new URL(l.url).host),
-                  taskLink(l.taskId, idx),
+                  "li",
+                  {},
+                  h(
+                    "a",
+                    { class: "pd-link-row", href: l.url, target: "_blank", rel: "noopener" },
+                    sourceIcon(info(l)),
+                    h(
+                      "span",
+                      { class: "pd-text" },
+                      h("span", { class: "pd-title" }, l.title),
+                      h(
+                        "span",
+                        { class: "pd-meta" },
+                        h("span", { class: "pd-role" }, ROLES[l.role] ? [svgIcon(ROLES[l.role].icon), ROLES[l.role].label] : l.role),
+                        h("span", {}, "·"),
+                        h("span", {}, info(l).label),
+                        taskLink(l.taskId, idx),
+                      ),
+                    ),
+                    h("span", { class: "pd-when" }, ago(l.at)),
+                  ),
                 ),
               ),
-              h("span", { class: "pd-when" }, ago(l.at)),
             ),
           ),
         ),
-      ),
-    ]);
-    root.replaceChildren(toolbar, ...(sections.length > 0 ? sections : [h("p", { class: "pd-muted" }, "表示するリンクはない。")]));
+    });
   }
 
-  // ---- Chat のページ ----
+  // ---- メッセージのページ ----
 
-  let currentRoom = null;
-  const roomKey = (m) => `${m.source}\u0000${m.room}`;
-
-  function renderChatPage(data, idx) {
-    const root = document.getElementById("chat");
-    const rooms = new Map();
-    for (const m of [...data.messages].sort((a, b) => a.at.localeCompare(b.at))) {
-      const key = roomKey(m);
-      if (!rooms.has(key)) rooms.set(key, { key, source: m.source, room: m.room, messages: [] });
-      rooms.get(key).messages.push(m);
-    }
-    const ordered = [...rooms.values()].sort((a, b) => b.messages.at(-1).at.localeCompare(a.messages.at(-1).at));
-    if (ordered.length === 0) {
-      root.replaceChildren(h("p", { class: "pd-muted" }, "表示するメッセージはない。"));
-      return;
-    }
-    if (!rooms.has(currentRoom)) currentRoom = ordered[0].key;
-    const room = rooms.get(currentRoom);
-
-    const roomList = h(
-      "ul",
-      { class: "pd-rooms" },
-      ordered.map((r) => {
-        const last = r.messages.at(-1);
-        return h(
-          "li",
-          {},
-          h(
-            "button",
-            {
-              class: "pd-room",
-              "aria-current": String(r.key === currentRoom),
-              onclick: () => {
-                currentRoom = r.key;
-                renderChatPage(data, idx);
+  // 1 件の message を 1 行にし、要約と本人の次の行動を並べる。対応状況は 1 つずつ切り替えて見る (既定は対応待ち)。
+  function renderMessagesPage(data, idx) {
+    const info = (m) => sourceOf(m.source, m.url);
+    const statusActions = (m) =>
+      h(
+        "span",
+        { class: "pd-actions" },
+        Object.entries(MESSAGE_STATUS)
+          .filter(([id]) => id !== m.status)
+          .map(([id, st]) =>
+            h(
+              "button",
+              {
+                class: "pd-action",
+                "data-to": id,
+                onclick: () => {
+                  saveLocal("status", [m.id], id);
+                  refresh();
+                },
               },
-            },
-            sourceMark(r.source),
-            h("span", { class: "pd-room-name" }, r.room),
-            h("span", { class: "pd-room-last" }, `${last.mine ? "自分" : last.author}: ${last.text}`),
+              svgIcon(id === "todo" ? "undo" : st.icon),
+              st.label,
+            ),
           ),
-        );
-      }),
-    );
-
-    const messages = h(
-      "ol",
-      { class: "pd-messages" },
-      room.messages.map((m) =>
-        h(
-          "li",
-          { class: "pd-msg", "data-mine": String(Boolean(m.mine)) },
+      );
+    filterablePage(document.getElementById("messages"), {
+      items: data.messages,
+      chips: { keyOf: (m) => info(m).label, labelOf: (label) => label },
+      segment: {
+        initial: "todo",
+        keyOf: (m) => m.status,
+        options: [...Object.entries(MESSAGE_STATUS).map(([id, st]) => ({ id, label: st.label })), { id: "all", label: "すべて", all: true }],
+      },
+      emptyText: "表示するメッセージはない。",
+      textsOf: (m) => [m.room, m.text, m.nextAction, m.author, info(m).label],
+      renderList: (items) =>
+        groupByDay(items).flatMap(([day, list]) => [
+          h("h3", { class: "pd-day" }, day),
           h(
-            "div",
-            { class: "pd-msg-meta" },
-            !m.mine && h("span", { class: "pd-msg-author" }, m.author),
-            h("span", {}, dateTime(m.at)),
+            "ul",
+            { class: "pd-links" },
+            list.map((m) =>
+              h(
+                "li",
+                { class: "pd-msg-row", "data-status": m.status },
+                sourceIcon(info(m)),
+                h(
+                  "div",
+                  { class: "pd-text" },
+                  h("span", { class: "pd-meta" }, h("span", { class: "pd-cwd" }, m.room), taskLink(m.taskId, idx)),
+                  h("span", { class: "pd-summary" }, m.text),
+                  m.nextAction && h("span", { class: "pd-next" }, svgIcon("arrow"), m.nextAction),
+                ),
+                h("div", { class: "pd-side" }, h("span", { class: "pd-when" }, ago(m.at)), openLink(m.url), statusActions(m)),
+              ),
+            ),
           ),
-          h("div", { class: "pd-bubble" }, m.text),
-          h("div", { class: "pd-msg-foot" }, openLink(m.url), taskLink(m.taskId, idx)),
-        ),
-      ),
-    );
-
-    const thread = h(
-      "section",
-      { class: "pd-thread" },
-      h("div", { class: "pd-thread-head" }, sourceMark(room.source), room.room, h("span", { style: "margin-left:auto" }, openLink(room.messages.at(-1).url, "最新を開く ↗"))),
-      messages,
-    );
-    root.replaceChildren(h("div", { class: "pd-chat" }, roomList, thread));
-    messages.scrollTop = messages.scrollHeight;
+        ]),
+    });
   }
 
   // ---- タスクのパネル ----
@@ -1162,6 +1525,7 @@
 
   // ---- ページ間の移動 ----
 
+  const app = document.querySelector("dpk-app");
   const board = document.getElementById("tasks");
   const tasksPage = document.getElementById("tasks-page");
   const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
@@ -1206,33 +1570,161 @@
     }
   });
 
+  // kit 0.5.2 にはカードの色の指定とカードごとの操作がないため、Kanban の shadow root にスタイルシートとボタンを足す。
+  // kit の内部の class と data-card・data-column 属性に依存する。
+  // 確認待ちの提案は、カードの背景と先頭のタグの色 (追加は緑、変更は青) で示す。
+  const BOARD_CSS = `
+    .pd-archive {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex: none;
+      padding: 2px 6px;
+      border: 0;
+      border-radius: var(--dpk-radius-xs, 4px);
+      background: none;
+      color: var(--dpk-ink-faint);
+      font: inherit;
+      font-size: var(--dpk-text-xs);
+      cursor: pointer;
+    }
+    .pd-archive:hover,
+    .pd-archive:focus-visible {
+      background: var(--dpk-paper-inset);
+      color: var(--dpk-ink);
+    }
+    .pd-archive svg {
+      width: 14px;
+      height: 14px;
+    }
+    .kanban-column-head:has(.pd-archive) {
+      display: flex;
+      align-items: center;
+    }
+    .kanban-column-head .pd-archive {
+      margin-left: auto;
+    }`;
   // ---- 起動 ----
 
-  const data = loadData();
-  const idx = index(data);
-  setBaseData(board, toKanban(data, idx));
-  renderOverviewPage(data, idx);
-  renderSessionsPage(data, idx);
-  renderLinksPage(data, idx);
-  renderChatPage(data, idx);
+  const records = loadRecords();
+  let data = loadData(records);
+  let idx = index(data);
+  let boardSheet = null;
+
+  function renderPages() {
+    setBaseData(board, toKanban(data, idx));
+    renderOverviewPage(data, idx);
+    renderSessionsPage(data, idx);
+    renderLinksPage(data, idx);
+    renderMessagesPage(data, idx);
+  }
+
+  // 本人の操作 (localActions) を反映して、すべてのページを描き直す。
+  function refresh() {
+    data = loadData(records);
+    idx = index(data);
+    renderPages();
+    styleBoard();
+    addPageCounts();
+  }
+
+  renderPages();
   renderTaskPanel(data, idx, null);
   await import("https://cdn.jsdelivr.net/npm/dev-process-kit@0.5.2/dist/index.js");
-  await highlightReviewCards(board, data.tasks.filter((t) => ownerOf(t, idx) === "review").map((t) => t.id));
+  await customElements.whenDefined(board.localName);
+  await board.updateComplete;
+  boardSheet = new CSSStyleSheet();
+  board.shadowRoot.adoptedStyleSheets = [...board.shadowRoot.adoptedStyleSheets, boardSheet];
+  styleBoard();
+  new MutationObserver(addArchiveButtons).observe(board.shadowRoot, { childList: true, subtree: true });
+  addArchiveButtons();
+  await customElements.whenDefined(app.localName);
+  await app.updateComplete;
+  new MutationObserver(addPageCounts).observe(app.shadowRoot, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["data-page"],
+  });
+  addPageCounts();
 
-  // 要確認のカードを、カード全体の色で目立たせる。kit 0.5.2 にはカードの色の指定がないため、
-  // Kanban の shadow root にスタイルシートを足す。kit の内部の class と data-card 属性に依存する。
-  async function highlightReviewCards(element, ids) {
-    if (ids.length === 0) return;
-    await customElements.whenDefined(element.localName);
-    await element.updateComplete;
-    const selector = ids.map((id) => `.kanban-card.kanban-card[data-card="${CSS.escape(id)}"]`).join(",");
-    const sheet = new CSSStyleSheet();
-    sheet.replaceSync(`${selector} {
-      background: color-mix(in srgb, var(--dpk-amber) 24%, var(--dpk-paper-raised));
-      border-color: var(--dpk-amber);
-      box-shadow: 0 0 0 1px var(--dpk-amber);
-    }`);
-    element.shadowRoot.adoptedStyleSheets = [...element.shadowRoot.adoptedStyleSheets, sheet];
+  function styleBoard() {
+    if (!boardSheet) return;
+    const cards = (ids) => ids.map((id) => `.kanban-card.kanban-card[data-card="${CSS.escape(id)}"]`).join(",");
+    const rules = [BOARD_CSS];
+    for (const [change, tone] of [["added", "green"], ["changed", "blue"]]) {
+      const list = data.tasks.filter((t) => t.change === change).map((t) => t.id);
+      if (list.length === 0) continue;
+      rules.push(`${cards(list)} { background: color-mix(in srgb, var(--dpk-${tone}) 12%, var(--dpk-paper-raised)); }`);
+      rules.push(`:is(${cards(list)}) .kanban-card-meta > .dpk-pill:first-child {
+        border-color: transparent;
+        background: var(--dpk-${tone}-soft);
+        color: var(--dpk-${tone});
+        font-weight: 600;
+      }`);
+    }
+    boardSheet.replaceSync(rules.join("\n"));
+  }
+
+  // 完了の列のカードと列の見出しに、アーカイブのボタンを置く。kit が描き直すたびに置き直す。
+  function addArchiveButtons() {
+    const root = board.shadowRoot;
+    for (const stray of root.querySelectorAll('.kanban-column:not([data-column="done"]) .pd-archive')) stray.remove();
+    const column = root.querySelector('.kanban-column[data-column="done"]');
+    if (!column) return;
+    const cards = [...column.querySelectorAll(".kanban-card")];
+    for (const card of cards) {
+      const head = card.querySelector(".dpk-card-head");
+      const existing = head?.querySelector(":scope > .pd-archive");
+      if (!head || existing?.dataset.task === card.dataset.card) continue;
+      existing?.remove();
+      head.append(archiveButton(card.dataset.card));
+    }
+    const columnHead = column.querySelector(".kanban-column-head");
+    const all = columnHead?.querySelector(":scope > .pd-archive");
+    if (columnHead && cards.length > 0 && !all) columnHead.append(archiveButton(null));
+    if (cards.length === 0 && all) all.remove();
+  }
+
+  // サイドバーのページに、本人が動くのを待つ件数 (対応待ちのメッセージ、待ちのセッション) を出す。kit が描き直すたびに置き直す。
+  function addPageCounts() {
+    if (!app.shadowRoot) return;
+    const counts = {
+      messages: data.messages.filter((m) => m.status === "todo").length,
+      sessions: data.sessions.filter((s) => s.status === "waiting").length,
+    };
+    for (const tab of app.shadowRoot.querySelectorAll(".dpk-page-tab")) {
+      const count = counts[tab.dataset.page] ?? 0;
+      const existing = tab.querySelector(":scope > .pd-page-count");
+      if (existing?.textContent === String(count)) continue;
+      existing?.remove();
+      if (count > 0) tab.append(h("span", { class: "dpk-page-tab-count pd-page-count" }, count));
+    }
+  }
+
+  // taskId が null なら、完了の列のすべてのカードをアーカイブする。
+  function archiveButton(taskId) {
+    const label = taskId ? "アーカイブ" : "すべてアーカイブ";
+    const button = h(
+      "button",
+      {
+        type: "button",
+        class: "pd-archive",
+        title: label,
+        "aria-label": label,
+        "data-task": taskId,
+        onclick: (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const ids = taskId ? [taskId] : data.tasks.filter((t) => t.column === "done").map((t) => t.id);
+          saveLocal("archived", ids, true);
+          refresh();
+        },
+        onkeydown: (e) => e.stopPropagation(),
+      },
+      svgIcon("archive"),
+    );
+    return button;
   }
 </script>
 </body>
