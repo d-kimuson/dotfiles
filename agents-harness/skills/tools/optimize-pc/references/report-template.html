@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PC 最適化 2026-12-09</title>
+<script type="module" src="https://cdn.jsdelivr.net/npm/dev-process-kit@0.5.2/dist/views/plain.js"></script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/dev-process-kit@0.5.2/dist/components.js"></script>
+<style>
+  html, body { height: 100%; margin: 0; }
+  dpk-app { display: block; height: 100%; }
+  body > :not(:defined) { visibility: hidden; animation: dpk-reveal 0s 2s forwards; }
+  @keyframes dpk-reveal { to { visibility: visible; } }
+
+  .report { max-width: 880px; margin: 0 auto; padding: 24px 16px 64px; color: var(--dpk-ink); }
+  .report .meta { color: var(--dpk-ink-soft); margin-top: 0; }
+  .report section { margin: 32px 0; }
+
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .kpi { border: 1px solid var(--dpk-rule); border-radius: var(--dpk-radius-lg); padding: 16px; background: var(--dpk-paper-raised); }
+  .kpi h3 { margin: 0 0 4px; font-size: var(--dpk-text-sm); color: var(--dpk-ink-soft); font-weight: 600; }
+  .kpi .delta { margin: 0 0 12px; font-size: var(--dpk-text-2xl); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .kpi .delta .from { color: var(--dpk-ink-faint); font-weight: 500; }
+  .pair { display: grid; grid-template-columns: 3.5em 1fr; gap: 6px 8px; align-items: center; font-size: var(--dpk-text-xs); color: var(--dpk-ink-soft); }
+  .track { height: 10px; border-radius: 5px; background: var(--dpk-paper-sunken); overflow: hidden; }
+  .fill { height: 100%; width: var(--w); border-radius: 5px; }
+  .fill.before { background: var(--dpk-ink-faint); }
+  .fill.after { background: var(--dpk-green); }
+
+  .bars { display: grid; grid-template-columns: minmax(8em, max-content) 1fr 5.5em; gap: 8px 12px; align-items: center; }
+  .bars .label { font-size: var(--dpk-text-sm); }
+  .bars .value { font-size: var(--dpk-text-sm); text-align: right; font-variant-numeric: tabular-nums; color: var(--dpk-ink-soft); }
+  .bars .fill { background: var(--dpk-blue); }
+
+  .item { border: 1px solid var(--dpk-rule); border-radius: var(--dpk-radius-lg); padding: 16px; margin: 16px 0; }
+  .item h3 { margin: 0 0 8px; }
+  .item dl { display: grid; grid-template-columns: 6em 1fr; gap: 8px 12px; margin: 0 0 12px; }
+  .item .gain { margin-left: 8px; font-size: var(--dpk-text-sm); font-weight: 600; color: var(--dpk-green); }
+  .item dt { font-weight: 600; color: var(--dpk-ink-soft); }
+  .item dd { margin: 0; }
+  .item code { font-family: var(--dpk-mono); font-size: var(--dpk-text-sm); }
+</style>
+</head>
+<body>
+<dpk-app lang="ja" storage-key="optimize-pc-2026-12-09" page-nav="sidebar-wide">
+  <script type="application/json">
+    { "title": "PC 最適化 2026-12-09" }
+  </script>
+
+  <dpk-page name="result" label="改善結果">
+    <dpk-view-plain>
+      <script type="application/json">
+        {
+          "sections": [
+            { "id": "summary", "title": "計測値の変化" },
+            { "id": "breakdown", "title": "施策ごとの解放量" },
+            { "id": "actions", "title": "実行した施策" }
+          ]
+        }
+      </script>
+      <div slot="main" class="report">
+        <h1>改善結果</h1>
+        <p class="meta">MacBook Pro (Apple M2 Max / 64GB / ディスク 994GB) / 2026-12-09 14:10 → 15:02</p>
+
+        <section data-dpk-target="section:summary">
+          <h2>計測値の変化</h2>
+          <div class="kpis">
+            <article class="kpi">
+              <h3>ストレージの空き</h3>
+              <p class="delta"><span class="from">8.6GB →</span> 456GB</p>
+              <div class="pair">
+                <span>Before</span><div class="track"><div class="fill before" style="--w: 0.9%"></div></div>
+                <span>After</span><div class="track"><div class="fill after" style="--w: 45.9%"></div></div>
+              </div>
+            </article>
+            <article class="kpi">
+              <h3>Nix Store</h3>
+              <p class="delta"><span class="from">209GB →</span> 53GB</p>
+              <div class="pair">
+                <span>Before</span><div class="track"><div class="fill before" style="--w: 100%"></div></div>
+                <span>After</span><div class="track"><div class="fill after" style="--w: 25.4%"></div></div>
+              </div>
+            </article>
+            <article class="kpi">
+              <h3>メモリの空き率</h3>
+              <p class="delta"><span class="from">31% →</span> 58%</p>
+              <div class="pair">
+                <span>Before</span><div class="track"><div class="fill before" style="--w: 31%"></div></div>
+                <span>After</span><div class="track"><div class="fill after" style="--w: 58%"></div></div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section data-dpk-target="section:breakdown">
+          <h2>施策ごとの解放量</h2>
+          <div class="bars">
+            <span class="label">Nix GC</span><div class="track"><div class="fill" style="--w: 100%"></div></div><span class="value">156.5GB</span>
+            <span class="label">Docker prune</span><div class="track"><div class="fill" style="--w: 37%"></div></div><span class="value">57.9GB</span>
+            <span class="label">~/Library/Caches</span><div class="track"><div class="fill" style="--w: 31.9%"></div></div><span class="value">50.0GB</span>
+            <span class="label">パッケージキャッシュ</span><div class="track"><div class="fill" style="--w: 19.4%"></div></div><span class="value">30.3GB</span>
+            <span class="label">Playwright の古い版</span><div class="track"><div class="fill" style="--w: 3.2%"></div></div><span class="value">5.0GB</span>
+          </div>
+        </section>
+
+        <section data-dpk-target="section:actions">
+          <dpk-table id="actions" heading="実行した施策" readonly>
+            <script type="application/json">
+              {
+                "columns": [
+                  { "id": "action", "label": "施策", "type": "text" },
+                  { "id": "command", "label": "コマンド", "type": "text", "sortable": false },
+                  { "id": "freedGb", "label": "解放量 (GB)", "type": "number" },
+                  { "id": "result", "label": "結果", "type": "status" }
+                ],
+                "rows": [
+                  { "id": "nix-gc", "cells": { "action": "Nix GC", "command": "nix-collect-garbage --delete-older-than 14d", "freedGb": 156.5, "result": { "label": "成功", "tone": "green" } } },
+                  { "id": "docker-prune", "cells": { "action": "Docker prune", "command": "docker system prune -a -f", "freedGb": 57.9, "result": { "label": "成功", "tone": "green" } } },
+                  { "id": "library-caches", "cells": { "action": "~/Library/Caches", "command": "find ~/Library/Caches -mindepth 1 -maxdepth 1 ! -name ms-playwright -exec rm -rf {} +", "freedGb": 50.0, "result": { "label": "一部失敗", "tone": "amber" } } },
+                  { "id": "package-caches", "cells": { "action": "パッケージキャッシュ", "command": "pnpm store prune; uv cache clean; npm cache clean --force", "freedGb": 30.3, "result": { "label": "成功", "tone": "green" } } },
+                  { "id": "playwright", "cells": { "action": "Playwright の古い版", "command": "rm -rf ~/Library/Caches/ms-playwright/chromium-1161 …", "freedGb": 5.0, "result": { "label": "成功", "tone": "green" } } }
+                ]
+              }
+            </script>
+          </dpk-table>
+        </section>
+      </div>
+    </dpk-view-plain>
+  </dpk-page>
+
+  <dpk-page name="proposals" label="提案">
+    <dpk-view-plain>
+      <script type="application/json">
+        {
+          "sections": [
+            { "id": "proposals", "title": "提案" },
+            { "id": "worktrees", "title": "削除候補の worktree" }
+          ]
+        }
+      </script>
+      <div slot="main" class="report">
+        <h1>提案</h1>
+        <p class="meta">同意する項目にチェックを付けて送る。チェックの無い項目は実行しない。</p>
+
+        <section data-dpk-target="section:proposals">
+          <h2>提案</h2>
+
+          <article class="item">
+            <h3>ローカル LLM のモデルを消す <span class="gain">35GB</span></h3>
+            <dl>
+              <dt>対象</dt>
+              <dd><code>ollama</code> の deepseek-r1:32b (19GB)、qwen3:14b (9GB)、gemma3:12b (8GB)</dd>
+              <dt>根拠</dt>
+              <dd>3 モデルとも最終使用から 60 日以上経っている。</dd>
+              <dt>実行</dt>
+              <dd><code>ollama rm deepseek-r1:32b qwen3:14b gemma3:12b</code></dd>
+              <dt>リスク</dt>
+              <dd>使うときに再ダウンロードが要る。</dd>
+            </dl>
+            <dpk-checklist id="p-ollama" heading="判断">
+              <script type="application/json">
+                { "items": [{ "id": "run", "label": "実施する" }] }
+              </script>
+            </dpk-checklist>
+          </article>
+
+          <article class="item">
+            <h3>Nix の自動 GC を設定する <span class="gain">再膨張を防ぐ</span></h3>
+            <dl>
+              <dt>対象</dt>
+              <dd>dotfiles の home-manager 設定に <code>nix.gc.automatic</code> (週 1 回、14 日より古い世代) を足す。</dd>
+              <dt>根拠</dt>
+              <dd>Nix Store が GC 直後の 53GB から 1 日後に 225GB まで戻った。flake の評価でコピーされた <code>-source</code> のパスが 668 個ある。</dd>
+              <dt>リスク</dt>
+              <dd>14 日より古いロールバック世代を自動で失う。</dd>
+            </dl>
+            <dpk-checklist id="p-nix-auto-gc" heading="判断">
+              <script type="application/json">
+                { "items": [{ "id": "run", "label": "実施する" }] }
+              </script>
+            </dpk-checklist>
+          </article>
+
+          <article class="item">
+            <h3>Xcode の DerivedData を消す <span class="gain">18GB</span></h3>
+            <dl>
+              <dt>対象</dt>
+              <dd><code>~/Library/Developer/Xcode/DerivedData</code></dd>
+              <dt>根拠</dt>
+              <dd>最後のビルドから 45 日経っている。</dd>
+              <dt>実行</dt>
+              <dd><code>rm -rf ~/Library/Developer/Xcode/DerivedData</code></dd>
+              <dt>リスク</dt>
+              <dd>次回のビルドが遅くなる。</dd>
+            </dl>
+            <dpk-checklist id="p-xcode" heading="判断">
+              <script type="application/json">
+                {
+                  "items": [
+                    { "id": "run", "label": "実施する" },
+                    { "id": "auto", "label": "次回から自動実行する" }
+                  ]
+                }
+              </script>
+            </dpk-checklist>
+          </article>
+        </section>
+
+        <section data-dpk-target="section:worktrees">
+          <h2>削除候補の worktree</h2>
+          <p class="meta">ブランチは残し、worktree のディレクトリだけを消す。</p>
+
+          <article class="item">
+            <h3>~/repos/example-app/.worktrees/billing-export <span class="gain">12.4GB</span></h3>
+            <dl>
+              <dt>作業</dt>
+              <dd>請求データの CSV 出力を追加した (feat/billing-export、PR #812)。</dd>
+              <dt>最後の会話</dt>
+              <dd>2026-11-02: PR がマージされ、本人が「OK、閉じて」と返してセッションが終わった。</dd>
+              <dt>削除理由</dt>
+              <dd>PR #812 が merged で、HEAD がその最終コミットと一致する。未コミットの差分は無く、37 日間どのプロセスも使っていない。</dd>
+              <dt>残るもの</dt>
+              <dd>ignored の <code>.env.local</code> が消える。</dd>
+            </dl>
+            <dpk-checklist id="wt-billing-export" heading="判断">
+              <script type="application/json">
+                { "items": [{ "id": "remove", "label": "削除する" }] }
+              </script>
+            </dpk-checklist>
+          </article>
+
+          <article class="item">
+            <h3>~/repos/example-app/.worktrees/login-redirect <span class="gain">9.8GB</span></h3>
+            <dl>
+              <dt>作業</dt>
+              <dd>ログイン後のリダイレクト先が消える不具合を調べた (fix/login-redirect)。</dd>
+              <dt>最後の会話</dt>
+              <dd>2026-10-21: 原因が別チームの変更と分かり、本人が「向こうで直すので止める」と返してセッションが終わった。</dd>
+              <dt>削除理由</dt>
+              <dd>HEAD が origin/main に取り込み済みで、独自のコミットが無い。調査は打ち切られている。</dd>
+            </dl>
+            <dpk-checklist id="wt-login-redirect" heading="判断">
+              <script type="application/json">
+                { "items": [{ "id": "remove", "label": "削除する" }] }
+              </script>
+            </dpk-checklist>
+          </article>
+        </section>
+      </div>
+    </dpk-view-plain>
+  </dpk-page>
+</dpk-app>
+</body>
+</html>

@@ -17,7 +17,8 @@
   "include": [
     ".agents/scripts/**/*.ts",
     "skills/legacy/legacy-harness/scripts/**/*.ts",
-    "skills/legacy/legacy-harness/playbooks/*/scripts/**/*.ts"
+    "skills/legacy/legacy-harness/playbooks/*/scripts/**/*.ts",
+    "skills/tools/optimize-pc/scripts/**/*.ts"
   ],
   "exclude": ["skills/legacy/legacy-harness/playbooks/explainer-video/scripts"]
 }
