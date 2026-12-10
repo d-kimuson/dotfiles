@@ -153,15 +153,13 @@ export function loadProvidersLocal(opts: LoadModelsOptions): {
   path: string | null
 } {
   const primary = opts.providersLocalPath ?? getProvidersLocalConfigPath()
-  if (existsSync(primary)) {
-    const parsed = JSON.parse(readFileSync(primary, 'utf8')) as ProvidersLocalConfig
-    return { config: parsed, path: primary }
-  }
   const legacyState = opts.legacyStateProvidersPath ?? getLegacyStateProvidersPath()
-  if (existsSync(legacyState)) {
-    const parsed = JSON.parse(readFileSync(legacyState, 'utf8')) as ProvidersLocalConfig
-    return { config: parsed, path: legacyState }
-  }
+  const read = (path: string): ProvidersLocalConfig | null =>
+    existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as ProvidersLocalConfig) : null
+  const local = read(primary)
+  const legacy = read(legacyState)
+  if (local) return { config: { ...legacy, ...local }, path: primary }
+  if (legacy) return { config: legacy, path: legacyState }
   return { config: null, path: null }
 }
 

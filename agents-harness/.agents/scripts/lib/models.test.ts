@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { loadModelsConfig, lookupRole, providerOfCandidate } from './models.ts'
+import { loadModelsConfig, loadProvidersLocal, lookupRole, providerOfCandidate } from './models.ts'
 
 describe('models & environment filtering', () => {
   it('extracts provider from candidate specs', () => {
@@ -16,6 +16,22 @@ describe('models & environment filtering', () => {
     )
     assert.equal(providerOfCandidate('antigravity:gemini-4-neon:medium'), 'antigravity')
     assert.equal(providerOfCandidate('codex:gpt-6.1-terra:high'), 'openai-codex')
+  })
+
+  it('fills keys missing from providers.local.json with the legacy state providers.json', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'ah-models-test-'))
+    const providersLocalPath = join(tmp, 'providers.local.json')
+    const legacyStateProvidersPath = join(tmp, 'legacy-providers.json')
+    try {
+      writeFileSync(providersLocalPath, JSON.stringify({ dashboard: { url: 'https://example.com/p/x' } }), 'utf8')
+      writeFileSync(legacyStateProvidersPath, JSON.stringify({ providers: ['claude-code'] }), 'utf8')
+      const { config, path } = loadProvidersLocal({ providersLocalPath, legacyStateProvidersPath })
+      assert.equal(path, providersLocalPath)
+      assert.deepEqual(config?.providers, ['claude-code'])
+      assert.equal(config?.dashboard?.url, 'https://example.com/p/x')
+    } finally {
+      rmSync(tmp, { recursive: true, force: true })
+    }
   })
 
   it('filters core roles, specialists, and panels by providers.local.json and env overrides', () => {
