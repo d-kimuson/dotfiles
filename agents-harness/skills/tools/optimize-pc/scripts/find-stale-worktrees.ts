@@ -51,7 +51,7 @@ const pullRequestAtHead = (repo: string, branch: string, head: string): PullRequ
   const out = run(
     'gh',
     ['pr', 'list', '--head', branch, '--state', 'all', '--json', 'number,state,headRefOid,title,url', '--limit', '5'],
-    repo,
+    { cwd: repo },
   )
   if (!out) return null
   const prs = JSON.parse(out) as PullRequest[]
@@ -63,7 +63,10 @@ const newestFiles = (dirs: string[], limit: number) =>
     .filter(existsSync)
     .flatMap((dir) => readdirSync(dir, { recursive: true, encoding: 'utf8' }).map((name) => join(dir, name)))
     .filter((file) => /\.(jsonl|md)$/.test(file))
-    .map((file) => ({ file, modifiedAt: statSync(file).mtime.toISOString() }))
+    .map((file) => {
+      const stat = statSync(file)
+      return { file, modifiedAt: stat.mtime.toISOString(), sizeBytes: stat.size }
+    })
     .sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt))
     .slice(0, limit)
 
@@ -80,18 +83,18 @@ const candidates = []
 let skipped = 0
 
 for (const repo of [...new Set(roots.flatMap(findRepos))]) {
-  const list = run('git', ['worktree', 'list', '--porcelain'], repo)
+  const list = run('git', ['worktree', 'list', '--porcelain'], { cwd: repo })
   if (!list) continue
-  const defaultRef = run('git', ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], repo)
+  const defaultRef = run('git', ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], { cwd: repo })
 
   for (const wt of parseWorktreeList(list).slice(1)) {
     if (!wt.head || !existsSync(wt.path)) continue
     const merged =
-      defaultRef !== null && exec('git', ['merge-base', '--is-ancestor', wt.head, defaultRef], repo).exitCode === 0
+      defaultRef !== null && exec('git', ['merge-base', '--is-ancestor', wt.head, defaultRef], { cwd: repo }).exitCode === 0
     const facts = {
       locked: wt.locked,
       hasProcessInside: processCwds.some((cwd) => isInside(cwd, wt.path)),
-      dirty: (run('git', ['status', '--porcelain'], wt.path) ?? 'unknown') !== '',
+      dirty: (run('git', ['status', '--porcelain'], { cwd: wt.path }) ?? 'unknown') !== '',
       mergedIntoDefault: merged,
       closedPrAtHead: false,
     }
@@ -111,11 +114,11 @@ for (const repo of [...new Set(roots.flatMap(findRepos))]) {
       repo,
       branch: wt.branch,
       head: wt.head,
-      lastCommit: run('git', ['log', '-1', '--format=%cs %s', wt.head], repo),
+      lastCommit: run('git', ['log', '-1', '--format=%cs %s', wt.head], { cwd: repo }),
       reason: merged ? `merged into ${defaultRef}` : `PR #${pr?.number} ${pr?.state.toLowerCase()}`,
       pullRequest: pr,
       sizeBytes: parseDu(size.stdout, size.stderr, size.exitCode).bytes,
-      ignoredFilesToKeep: importantIgnoredPaths(run('git', ['status', '--porcelain', '--ignored'], wt.path) ?? ''),
+      ignoredFilesToKeep: importantIgnoredPaths(run('git', ['status', '--porcelain', '--ignored'], { cwd: wt.path }) ?? ''),
       sessionLogs: sessionLogs(wt.path),
       handoffs: newestFiles([join(wt.path, '.agents/handoff')], 2),
     })

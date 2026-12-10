@@ -76,6 +76,10 @@ export const selectOldPlaywrightDirs = (names: string[]): string[] => {
   })
 }
 
+// A running `npm exec` (an MCP server, say) executes from ~/.npm/_npx/<hash>/node_modules, so its hash shows in ps.
+export const selectUnusedNpxDirs = (names: string[], psCommands: string): string[] =>
+  names.filter((name) => /^[0-9a-f]{16}$/.test(name) && !psCommands.includes(`_npx/${name}/`))
+
 export const parseWorktreeList = (porcelain: string): WorktreeEntry[] =>
   porcelain
     .trim()
@@ -134,7 +138,8 @@ export const median = (values: number[]): number | null => {
   if (values.length === 0) return null
   const sorted = [...values].sort((a, b) => a - b)
   const mid = Math.floor(sorted.length / 2)
-  return sorted.length % 2 === 1 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2
+  const value = sorted.length % 2 === 1 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2
+  return Math.round(value * 10) / 10
 }
 
 export const latencyStats = (samplesMs: number[], sent: number): LatencyStats => ({
@@ -146,9 +151,10 @@ export const latencyStats = (samplesMs: number[], sent: number): LatencyStats =>
   maxMs: samplesMs.length ? Math.max(...samplesMs) : null,
 })
 
-export const parsePing = (output: string): LatencyStats => {
+// `requested` is the -c count: when ping fails before its summary (no route), every probe counts as lost.
+export const parsePing = (output: string, requested: number): LatencyStats => {
   const samples = [...output.matchAll(/time=([\d.]+) ms/g)].map((m) => Number(m[1]))
-  const sent = Number(output.match(/(\d+) packets transmitted/)?.[1] ?? samples.length)
+  const sent = Number(output.match(/(\d+) packets transmitted/)?.[1] ?? requested)
   return latencyStats(samples, sent)
 }
 
@@ -159,7 +165,7 @@ export type TrafficRow = { process: string; bytesIn: number; bytesOut: number }
 // `nettop -d -L 2 -x` prints two CSV blocks; the second holds the deltas over the sampling interval.
 export const parseNettopDelta = (csv: string): TrafficRow[] => {
   const blocks = csv.split(/^,bytes_in,bytes_out,$/m)
-  return (blocks[2] ?? '')
+  const byProcess = (blocks[2] ?? '')
     .split('\n')
     .map((line) => line.split(','))
     .filter((cols) => cols.length >= 3 && cols[0] !== '')
@@ -169,14 +175,75 @@ export const parseNettopDelta = (csv: string): TrafficRow[] => {
       bytesOut: Number(bytesOut),
     }))
     .filter((row) => row.bytesIn + row.bytesOut > 0)
-    .sort((a, b) => b.bytesIn + b.bytesOut - (a.bytesIn + a.bytesOut))
+    .reduce((byProcess, row) => {
+      const total = byProcess.get(row.process) ?? { process: row.process, bytesIn: 0, bytesOut: 0 }
+      total.bytesIn += row.bytesIn
+      total.bytesOut += row.bytesOut
+      return byProcess.set(row.process, total)
+    }, new Map<string, TrafficRow>())
+  return [...byProcess.values()].sort((a, b) => b.bytesIn + b.bytesOut - (a.bytesIn + a.bytesOut))
 }
 
-export type ChromiumRole = 'browser' | 'gpu' | 'rendererTab' | 'rendererExtension' | 'utility' | 'other'
+// `scutil --dns`: the first resolver is the one queries use unless a scoped resolver matches.
+export const parsePrimaryResolver = (scutilDns: string): { nameservers: string[]; interface: string | null } | null => {
+  const first = scutilDns.split(/^resolver #\d+$/m)[1]
+  if (first === undefined) return null
+  return {
+    nameservers: [...first.matchAll(/nameserver\[\d+\] : (\S+)/g)].map((m) => m[1]!),
+    interface: first.match(/if_index : \d+ \((\S+)\)/)?.[1] ?? null,
+  }
+}
 
+const asRecord = (value: unknown): Record<string, unknown> | null =>
+  typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null
+
+const asNumber = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) ? value : null)
+
+const asString = (value: unknown): string | null => (typeof value === 'string' ? value : null)
+
+const parseJson = (text: string): unknown => {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
+}
+
+export const parseNetworkQuality = (stdout: string) => {
+  const json = asRecord(parseJson(stdout))
+  if (!json) return null
+  const mbps = (bps: number | null) => (bps === null ? null : Math.round(bps / 1e6))
+  return {
+    downloadMbps: mbps(asNumber(json.dl_throughput)),
+    uploadMbps: mbps(asNumber(json.ul_throughput)),
+    responsivenessRpm: asNumber(json.responsiveness),
+    baseRttMs: asNumber(json.base_rtt),
+  }
+}
+
+export const parseWifiInfo = (stdout: string, device: string) => {
+  const root = asRecord(parseJson(stdout))
+  const data = Array.isArray(root?.SPAirPortDataType) ? root.SPAirPortDataType : []
+  const interfaces = asRecord(data[0])?.spairport_airport_interfaces
+  const iface = Array.isArray(interfaces) ? interfaces.map(asRecord).find((i) => i?._name === device) : undefined
+  const info = asRecord(iface?.spairport_current_network_information)
+  if (!info) return null
+  return {
+    channel: asString(info.spairport_network_channel),
+    phyMode: asString(info.spairport_network_phymode),
+    txRateMbps: asNumber(info.spairport_network_rate),
+    signalNoise: asString(info.spairport_signal_noise),
+  }
+}
+
+export type ChromiumRole = 'browser' | 'gpu' | 'rendererTab' | 'rendererExtension' | 'utility' | 'automation' | 'other'
+
+// The browser role is only the app's own executable; crash handlers, agent servers and automation-launched
+// headless instances are `other`/`automation` so they don't inflate the user's browser memory.
 export const chromiumRole = (command: string): ChromiumRole => {
+  if (command.includes('--headless')) return 'automation'
   const type = command.match(/--type=([\w-]+)/)?.[1]
-  if (type === undefined) return 'browser'
+  if (type === undefined) return /^\/Applications\/([^/]+)\.app\/Contents\/MacOS\/\1(\s|$)/.test(command) ? 'browser' : 'other'
   if (type === 'gpu-process') return 'gpu'
   if (type === 'renderer') return command.includes('--extension-process') ? 'rendererExtension' : 'rendererTab'
   if (type === 'utility') return 'utility'
@@ -200,7 +267,7 @@ export const groupChromiumApps = (psOutput: string): ChromiumApp[] => {
     if (!chromiumApps.has(row.app)) continue
     const entry =
       apps.get(row.app) ??
-      ({ app: row.app, totalRssBytes: 0, browser: empty(), gpu: empty(), rendererTab: empty(), rendererExtension: empty(), utility: empty(), other: empty() } satisfies ChromiumApp)
+      ({ app: row.app, totalRssBytes: 0, browser: empty(), gpu: empty(), rendererTab: empty(), rendererExtension: empty(), utility: empty(), automation: empty(), other: empty() } satisfies ChromiumApp)
     const role = entry[chromiumRole(row.command)]
     role.count++
     role.rssBytes += row.rssBytes

@@ -62,11 +62,16 @@ const chromiumCaches = Object.fromEntries(
   ['Google/Chrome', 'Dia/User Data', 'Arc/User Data', 'Microsoft Edge', 'BraveSoftware/Brave-Browser']
     .map((profileRoot) => join(home, 'Library/Application Support', profileRoot))
     .filter(existsSync)
-    .flatMap((root) =>
-      ['GrShaderCache', 'GraphiteDawnCache', 'ShaderCache', 'Default/GPUCache', 'Default/Code Cache', 'Default/Service Worker/CacheStorage'].map(
-        (sub) => [join(root, sub), du(join(root, sub))] as const,
-      ),
-    )
+    .flatMap((root) => {
+      const profiles = listDir(root).filter((name) => name === 'Default' || /^Profile \d+$/.test(name))
+      const subs = [
+        'GrShaderCache',
+        'GraphiteDawnCache',
+        'ShaderCache',
+        ...profiles.flatMap((profile) => ['GPUCache', 'Code Cache', 'Service Worker/CacheStorage'].map((sub) => `${profile}/${sub}`)),
+      ]
+      return subs.map((sub) => [join(root, sub), du(join(root, sub))] as const)
+    })
     .filter(([, size]) => size.bytes !== null),
 )
 

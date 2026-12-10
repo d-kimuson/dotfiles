@@ -19,6 +19,10 @@ import {
   parseNettopDelta,
   groupChromiumApps,
   parseBoottime,
+  parsePrimaryResolver,
+  parseNetworkQuality,
+  parseWifiInfo,
+  selectUnusedNpxDirs,
 } from './parse.ts'
 
 describe('system output parsers', () => {
@@ -84,6 +88,13 @@ describe('selectOldPlaywrightDirs', () => {
   })
 })
 
+describe('selectUnusedNpxDirs', () => {
+  it('keeps npx dirs a running process executes from', () => {
+    const ps = 'node /Users/me/.npm/_npx/705d23756ff7dacc/node_modules/.bin/mcp-server\n'
+    assert.deepEqual(selectUnusedNpxDirs(['705d23756ff7dacc', '1d6e82a4126006c4', '.DS_Store'], ps), ['1d6e82a4126006c4'])
+  })
+})
+
 describe('worktrees', () => {
   it('parses git worktree list --porcelain', () => {
     const porcelain = [
@@ -136,19 +147,47 @@ describe('network parsers', () => {
       '64 bytes from 1.1.1.1: icmp_seq=3 ttl=57 time=14.0 ms',
       '4 packets transmitted, 3 packets received, 25.0% packet loss',
     ].join('\n')
-    assert.deepEqual(parsePing(out), { sent: 4, received: 3, lossPercent: 25, medianMs: 14, minMs: 12, maxMs: 30.5 })
+    assert.deepEqual(parsePing(out, 4), { sent: 4, received: 3, lossPercent: 25, medianMs: 14, minMs: 12, maxMs: 30.5 })
+  })
+
+  it('counts every probe as lost when ping exits before its summary', () => {
+    assert.deepEqual(parsePing('', 10), { sent: 10, received: 0, lossPercent: 100, medianMs: null, minMs: null, maxMs: null })
+  })
+
+  it('reads the primary resolver and its interface', () => {
+    const out = ['DNS configuration', '', 'resolver #1', '  nameserver[0] : 10.0.0.1', '  if_index : 24 (utun4)', '', 'resolver #2', '  nameserver[0] : 1.1.1.1'].join('\n')
+    assert.deepEqual(parsePrimaryResolver(out), { nameservers: ['10.0.0.1'], interface: 'utun4' })
+    assert.equal(parsePrimaryResolver(''), null)
+  })
+
+  it('narrows networkQuality and system_profiler JSON without trusting its shape', () => {
+    assert.deepEqual(parseNetworkQuality('{"dl_throughput":193000000,"ul_throughput":"x","responsiveness":477}'), {
+      downloadMbps: 193,
+      uploadMbps: null,
+      responsivenessRpm: 477,
+      baseRttMs: null,
+    })
+    assert.equal(parseNetworkQuality('not json'), null)
+    const wifi = JSON.stringify({
+      SPAirPortDataType: [
+        { spairport_airport_interfaces: [{ _name: 'en0', spairport_current_network_information: { spairport_network_channel: '36', spairport_network_rate: 864 } }] },
+      ],
+    })
+    assert.deepEqual(parseWifiInfo(wifi, 'en0'), { channel: '36', phyMode: null, txRateMbps: 864, signalNoise: null })
+    assert.equal(parseWifiInfo(wifi, 'en1'), null)
   })
 
   it('takes the median of an even sample', () => {
     assert.equal(median([4, 1, 3, 2]), 2.5)
+    assert.equal(median([3.1580000000000004]), 3.2)
     assert.equal(median([]), null)
     assert.equal(parseDigQueryMs(';; Query time: 42 msec'), 42)
   })
 
   it('reads the delta block of nettop', () => {
-    const csv = [',bytes_in,bytes_out,', 'launchd.1,151479,6084,', ',bytes_in,bytes_out,', 'launchd.1,0,0,', 'Dropbox.812,9000,100,', 'Slack.55,10,20,'].join('\n')
+    const csv = [',bytes_in,bytes_out,', 'launchd.1,151479,6084,', ',bytes_in,bytes_out,', 'launchd.1,0,0,', 'Dropbox.812,9000,100,', 'Slack.55,10,20,', 'Dropbox.813,1000,0,'].join('\n')
     assert.deepEqual(parseNettopDelta(csv), [
-      { process: 'Dropbox', bytesIn: 9000, bytesOut: 100 },
+      { process: 'Dropbox', bytesIn: 10000, bytesOut: 100 },
       { process: 'Slack', bytesIn: 10, bytesOut: 20 },
     ])
   })
@@ -162,11 +201,15 @@ describe('groupChromiumApps', () => {
       '3000 /Applications/Dia.app/Contents/Frameworks/Dia Helper (Renderer).app/Contents/MacOS/Dia Helper (Renderer) --type=renderer --lang=ja',
       '500 /Applications/Dia.app/Contents/Frameworks/Dia Helper (Renderer).app/Contents/MacOS/Dia Helper (Renderer) --type=renderer --extension-process',
       '100 /Applications/Ghostty.app/Contents/MacOS/ghostty',
+      '200 /Applications/Dia.app/Contents/Frameworks/Dia Framework.framework/Helpers/chrome_crashpad_handler --database=x',
+      '700 /Applications/Dia.app/Contents/MacOS/Dia --headless=new --user-data-dir=/var/folders/x',
     ].join('\n')
     const [dia, ...rest] = groupChromiumApps(ps)
     assert.equal(rest.length, 0)
     assert.equal(dia!.app, 'Dia')
-    assert.equal(dia!.totalRssBytes, 6500 * 1024)
+    assert.equal(dia!.totalRssBytes, 7400 * 1024)
+    assert.deepEqual(dia!.other, { count: 1, rssBytes: 200 * 1024 })
+    assert.deepEqual(dia!.automation, { count: 1, rssBytes: 700 * 1024 })
     assert.deepEqual(dia!.rendererTab, { count: 1, rssBytes: 3000 * 1024 })
     assert.deepEqual(dia!.rendererExtension, { count: 1, rssBytes: 500 * 1024 })
     assert.deepEqual(dia!.browser, { count: 1, rssBytes: 1000 * 1024 })
