@@ -2,7 +2,7 @@ import { existsSync, readdirSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { exec, run } from './lib/exec.ts'
-import { importantIgnoredPaths, isInside, isStaleWorktree, parseDu, parseWorktreeList } from './lib/parse.ts'
+import { importantIgnoredPaths, isInside, isStaleWorktree, parseDu, parseOrcaWorktrees, parseWorktreeList } from './lib/parse.ts'
 
 const home = homedir()
 const roots = process.argv.slice(2).length > 0 ? process.argv.slice(2) : [home]
@@ -79,6 +79,8 @@ const sessionLogs = (path: string) =>
     3,
   )
 
+const orcaWorktrees = parseOrcaWorktrees(exec('orca', ['worktree', 'list', '--json', '--limit', '10000']).stdout)
+
 const candidates = []
 let skipped = 0
 
@@ -121,6 +123,7 @@ for (const repo of [...new Set(roots.flatMap(findRepos))]) {
       ignoredFilesToKeep: importantIgnoredPaths(run('git', ['status', '--porcelain', '--ignored'], { cwd: wt.path }) ?? ''),
       sessionLogs: sessionLogs(wt.path),
       handoffs: newestFiles([join(wt.path, '.agents/handoff')], 2),
+      orcaWorktree: orcaWorktrees.get(wt.path) ?? null,
     })
   }
 }

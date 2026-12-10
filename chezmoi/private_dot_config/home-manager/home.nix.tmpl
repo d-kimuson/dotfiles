@@ -157,6 +157,13 @@ in
   # `pueue add <command>` でタスク投入、`pueue status` で確認。
   services.pueue.enable = true;
 
+  # nix develop は GC root を作らないため、開発中の flake のソースのコピーが Nix Store に溜まり続ける。
+  nix.gc = {
+    automatic = true;
+    dates = "weekly";
+    options = "--delete-older-than 14d";
+  };
+
 {{- if and .localLLM (eq .chezmoi.os "darwin") }}
 
   # ローカル LLM のルータをログイン時から常駐させ、https://llama.localhost で公開する (local-llm/serve.sh)。

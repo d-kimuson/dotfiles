@@ -96,6 +96,22 @@ export const parseWorktreeList = (porcelain: string): WorktreeEntry[] =>
       }
     })
 
+// Orca keeps a card per worktree it created; removing only the Git worktree leaves that card behind.
+export const parseOrcaWorktrees = (json: string): Map<string, string> => {
+  const rows: { path?: unknown; identity?: { key?: unknown } }[] = (() => {
+    try {
+      return JSON.parse(json)?.result?.worktrees ?? []
+    } catch {
+      return []
+    }
+  })()
+  return new Map(
+    rows.flatMap((row) =>
+      typeof row.path === 'string' && typeof row.identity?.key === 'string' ? [[row.path, `identity:${row.identity.key}`] as const] : [],
+    ),
+  )
+}
+
 export const isStaleWorktree = (facts: WorktreeFacts): boolean =>
   !facts.locked && !facts.hasProcessInside && !facts.dirty && (facts.mergedIntoDefault || facts.closedPrAtHead)
 

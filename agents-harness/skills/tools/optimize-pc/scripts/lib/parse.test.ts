@@ -11,6 +11,7 @@ import {
   parseNixVolumeUsed,
   parsePs,
   parseSwapUsedBytes,
+  parseOrcaWorktrees,
   parseWorktreeList,
   selectOldPlaywrightDirs,
   median,
@@ -217,5 +218,19 @@ describe('groupChromiumApps', () => {
 
   it('reads kern.boottime', () => {
     assert.equal(parseBoottime('{ sec = 1796807856, usec = 11662 } Wed Dec  9 18:17:36 2026'), '2026-12-09T09:17:36.000Z')
+  })
+})
+
+describe('parseOrcaWorktrees', () => {
+  it('maps each worktree path to its identity selector', () => {
+    const json = JSON.stringify({
+      ok: true,
+      result: { worktrees: [{ path: '/repo/wt', identity: { key: 'wt2:local:abc' } }, { path: '/repo/x' }] },
+    })
+    assert.deepEqual([...parseOrcaWorktrees(json)], [['/repo/wt', 'identity:wt2:local:abc']])
+  })
+
+  it('returns an empty map when orca is missing or prints no JSON', () => {
+    assert.equal(parseOrcaWorktrees('').size, 0)
   })
 })
