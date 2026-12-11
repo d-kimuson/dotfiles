@@ -1,0 +1,1208 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>コードベース監査 2026-12-11</title>
+<script type="module" src="https://cdn.jsdelivr.net/npm/dev-process-kit@0.5.2/dist/views/plain.js"></script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/dev-process-kit@0.5.2/dist/components.js"></script>
+<style>
+  html, body { height: 100%; margin: 0; }
+  dpk-app { display: block; height: 100%; }
+  body > :not(:defined) { visibility: hidden; animation: dpk-reveal 0s 2s forwards; }
+  @keyframes dpk-reveal { to { visibility: visible; } }
+
+  .audit-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    padding: 2px 0;
+    font-family: var(--dpk-body);
+  }
+  .audit-scope {
+    color: var(--dpk-ink-soft);
+    font-family: var(--dpk-mono);
+    font-size: 12px;
+  }
+  .audit-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
+  }
+  .audit-progress {
+    padding: 3px 9px;
+    border: 1px solid var(--dpk-rule);
+    border-radius: 999px;
+    background: var(--dpk-paper-sunken);
+    color: var(--dpk-ink-soft);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .audit-progress[data-complete="true"] {
+    border-color: var(--dpk-green);
+    background: var(--dpk-green-soft);
+    color: var(--dpk-green);
+    font-weight: 600;
+  }
+  .copy-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 12px;
+    border: 1px solid var(--dpk-accent);
+    border-radius: var(--dpk-radius-sm);
+    background: var(--dpk-accent);
+    color: var(--dpk-accent-ink);
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .15s, border-color .15s;
+  }
+  .copy-btn:hover {
+    background: var(--dpk-accent-strong);
+    border-color: var(--dpk-accent-strong);
+  }
+  .copy-btn:focus-visible {
+    outline: none;
+    box-shadow: var(--dpk-focus);
+  }
+  .copy-btn[data-state="copied"] {
+    background: var(--dpk-green);
+    border-color: var(--dpk-green);
+    color: #fff;
+  }
+  .copy-btn[data-state="failed"] {
+    background: var(--dpk-danger);
+    border-color: var(--dpk-danger);
+    color: #fff;
+  }
+
+  .audit {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 860px;
+    min-width: 0;
+    margin: 0 auto;
+    padding: 28px 24px 80px;
+    font-family: var(--dpk-body);
+    color: var(--dpk-ink);
+  }
+  .audit code {
+    padding: 1px 5px;
+    border-radius: var(--dpk-radius-xs);
+    background: var(--dpk-paper-sunken);
+    font-family: var(--dpk-mono);
+    font-size: 0.9em;
+  }
+  .page-head {
+    margin-bottom: 24px;
+  }
+  .page-head h1 {
+    margin: 0 0 6px;
+    font-family: var(--dpk-display);
+    font-size: 24px;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+  }
+  .page-lead {
+    margin: 0;
+    color: var(--dpk-ink-soft);
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  .issue {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    padding: 22px 24px;
+    margin: 0 0 24px;
+    border: 1px solid var(--dpk-rule);
+    border-radius: var(--dpk-radius-lg);
+    background: var(--dpk-paper-raised);
+    box-shadow: var(--dpk-shadow-xs);
+  }
+  .issue-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .issue-id {
+    flex: none;
+    margin-top: 2px;
+    padding: 2px 8px;
+    border: 1px solid var(--dpk-rule-strong);
+    border-radius: var(--dpk-radius-sm);
+    background: var(--dpk-paper-sunken);
+    color: var(--dpk-ink-soft);
+    font-family: var(--dpk-mono);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .issue-head h2 {
+    flex: 1;
+    margin: 0;
+    font-family: var(--dpk-display);
+    font-size: 18px;
+    font-weight: 650;
+    line-height: 1.45;
+  }
+  .issue-status {
+    flex: none;
+    margin-top: 2px;
+    padding: 2px 9px;
+    border: 1px solid var(--dpk-green);
+    border-radius: 999px;
+    background: var(--dpk-green-soft);
+    color: var(--dpk-green);
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .issue-status:empty {
+    display: none;
+  }
+
+  .snippet {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    margin: 0 0 14px;
+    border: 1px solid var(--dpk-rule-strong);
+    border-radius: var(--dpk-radius);
+    background: var(--dpk-paper-sunken);
+  }
+  .snippet-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    min-height: 34px;
+    padding: 4px 12px;
+    border-bottom: 1px solid var(--dpk-rule);
+    color: var(--dpk-ink-soft);
+    font-family: var(--dpk-mono);
+    font-size: 12px;
+  }
+  .snippet-file {
+    color: var(--dpk-ink);
+    font-weight: 500;
+    word-break: break-all;
+  }
+  .snippet-meta {
+    margin-left: auto;
+    color: var(--dpk-ink-faint);
+    font-size: 11.5px;
+  }
+  .snippet-scroll {
+    overflow-x: auto;
+    padding: 8px 0;
+  }
+  .snippet-table {
+    display: table;
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--dpk-mono);
+    font-size: 12.5px;
+    line-height: 1.65;
+    tab-size: 2;
+  }
+  .snippet-line {
+    display: table-row;
+  }
+  .snippet-num {
+    display: table-cell;
+    width: 1%;
+    min-width: 3em;
+    padding: 0 12px 0 10px;
+    color: var(--dpk-ink-faint);
+    text-align: right;
+    user-select: none;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .snippet-code {
+    display: table-cell;
+    padding: 0 14px 0 8px;
+    white-space: pre;
+    color: var(--dpk-ink);
+  }
+  .snippet-line.is-hl .snippet-num {
+    background: color-mix(in srgb, var(--dpk-danger) 16%, transparent);
+    color: var(--dpk-danger);
+    font-weight: 600;
+  }
+  .snippet-line.is-hl .snippet-code {
+    background: color-mix(in srgb, var(--dpk-danger) 10%, transparent);
+  }
+  .tok-comment { color: var(--dpk-code-comment, var(--dpk-ink-faint)); font-style: italic; }
+  .tok-string { color: var(--dpk-code-string, var(--dpk-green)); }
+  .tok-number { color: var(--dpk-code-number, var(--dpk-amber)); }
+  .tok-keyword { color: var(--dpk-code-keyword, var(--dpk-violet)); }
+  .tok-function { color: var(--dpk-code-function, var(--dpk-blue)); }
+  .tok-punct { color: var(--dpk-code-punct, var(--dpk-ink-soft)); }
+
+  .problem-note {
+    margin: 0 0 14px;
+    font-size: 14.5px;
+    line-height: 1.7;
+    color: var(--dpk-ink);
+  }
+
+  .figure {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    margin: 14px 0 18px;
+    padding: 12px;
+    border: 1px solid var(--dpk-rule);
+    border-radius: var(--dpk-radius);
+    background: var(--dpk-paper);
+  }
+
+  .section-label {
+    margin: 20px 0 10px;
+    color: var(--dpk-ink-soft);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+  }
+
+  .proposals {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .proposal {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    padding: 14px 16px;
+    border: 1px solid var(--dpk-rule);
+    border-radius: var(--dpk-radius);
+    background: var(--dpk-paper);
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .proposal.is-selected {
+    border-color: var(--dpk-accent);
+    box-shadow: 0 0 0 1px var(--dpk-accent);
+  }
+  .proposal-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .option-key {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    border: 1px solid var(--dpk-rule-strong);
+    border-radius: var(--dpk-radius-xs);
+    background: var(--dpk-paper-sunken);
+    color: var(--dpk-ink);
+    font-family: var(--dpk-mono);
+    font-size: 12px;
+    font-weight: 650;
+  }
+  .proposal-title {
+    margin: 0;
+    font-size: 14.5px;
+    font-weight: 600;
+    line-height: 1.45;
+  }
+  .rec-badge {
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--dpk-accent-soft);
+    color: var(--dpk-accent-strong);
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .proposal-desc {
+    margin: 0 0 10px;
+    color: var(--dpk-ink-soft);
+    font-size: 13.5px;
+    line-height: 1.6;
+  }
+  .proposal-desc:last-child {
+    margin-bottom: 0;
+  }
+  .proposal dpk-diff,
+  .proposal dpk-code {
+    margin-top: 8px;
+  }
+
+  .decision {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--dpk-rule);
+  }
+  .choice-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+    gap: 8px;
+  }
+  .choice-btn {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--dpk-rule-strong);
+    border-radius: var(--dpk-radius);
+    background: var(--dpk-paper);
+    color: var(--dpk-ink);
+    font: inherit;
+    font-size: 13px;
+    line-height: 1.45;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color .15s, background .15s, box-shadow .15s;
+  }
+  .choice-btn:hover {
+    border-color: var(--dpk-rule-hover);
+    background: var(--dpk-paper-sunken);
+  }
+  .choice-btn:focus-visible {
+    outline: none;
+    box-shadow: var(--dpk-focus);
+  }
+  .choice-btn[aria-checked="true"] {
+    border-color: var(--dpk-accent);
+    background: var(--dpk-accent-soft);
+    box-shadow: 0 0 0 1px var(--dpk-accent);
+  }
+  .choice-btn[aria-checked="true"] .option-key {
+    border-color: var(--dpk-accent);
+    background: var(--dpk-accent);
+    color: var(--dpk-accent-ink);
+  }
+  .choice-label {
+    padding-top: 1px;
+  }
+
+  .decision-extra {
+    margin-top: 10px;
+  }
+  .decision-extra[hidden] {
+    display: none;
+  }
+  .decision-input {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 9px 12px;
+    border: 1px solid var(--dpk-rule-strong);
+    border-radius: var(--dpk-radius-sm);
+    background: var(--dpk-paper);
+    color: var(--dpk-ink);
+    font: inherit;
+    font-size: 13.5px;
+    line-height: 1.5;
+    resize: vertical;
+  }
+  .decision-input:focus {
+    outline: none;
+    border-color: var(--dpk-accent);
+    box-shadow: var(--dpk-focus);
+  }
+  .decision-input::placeholder {
+    color: var(--dpk-ink-faint);
+  }
+
+  @media (max-width: 640px) {
+    .audit {
+      padding: 16px max(12px, var(--dpk-floating-menu-clearance, 0px)) 64px 12px;
+    }
+    .issue {
+      padding: 16px 14px;
+    }
+    .issue-head {
+      flex-wrap: wrap;
+    }
+    .issue-head h2 {
+      font-size: 16.5px;
+    }
+    .proposal {
+      padding: 12px;
+    }
+    .choice-grid {
+      grid-template-columns: 1fr;
+    }
+    .audit-scope {
+      display: none;
+    }
+    .audit-actions {
+      width: 100%;
+      justify-content: space-between;
+      margin-left: 0;
+    }
+  }
+</style>
+</head>
+<body>
+<dpk-app lang="ja" storage-key="codebase-audit-2026-12-11" page-nav="sidebar-wide">
+  <script type="application/json">
+    { "title": "コードベース監査 2026-12-11" }
+  </script>
+
+  <div slot="header" class="audit-bar">
+    <span class="audit-scope">main · 2026-11-27〜2026-12-11 · 42 commits</span>
+    <div class="audit-actions">
+      <span class="audit-progress" data-audit-progress>回答済み 0 / 4</span>
+      <button type="button" class="copy-btn" data-audit-copy>回答をコピー</button>
+    </div>
+  </div>
+
+  <dpk-page name="guideline" label="設計方針">
+    <dpk-view-plain>
+      <script type="application/json">
+        { "sections": [{ "id": "g-sdk-boundary", "title": "G1: 外部 SDK の例外境界" }] }
+      </script>
+      <div slot="main" class="audit">
+        <header class="page-head">
+          <h1>設計方針</h1>
+          <p class="page-lead">設計ドキュメントや方針そのものに矛盾・不足があり、一貫しないコードが生まれている箇所。</p>
+        </header>
+
+        <article class="issue" data-issue-id="G1" data-dpk-target="section:g-sdk-boundary">
+          <div class="issue-head">
+            <span class="issue-id">G1</span>
+            <h2>ドメイン層が Stripe SDK を直接呼び出し、例外処理が 5 か所に散らばっている</h2>
+            <span class="issue-status" data-status></span>
+          </div>
+
+          <div class="snippet" data-file="src/billing/charge.ts" data-lang="ts" data-start="38" data-highlight="41-45" data-meta="a1b2c3d">
+            <script type="text/plain">
+              export async function chargeInvoice(invoice: Invoice): Promise<Result<Charge, BillingError>> {
+                const amount = invoice.totalYen;
+                try {
+                  const raw = await stripe.charges.create({ amount, currency: "jpy" });
+                  return ok({ id: raw.id, amount });
+                } catch (e) {
+                  return err({ kind: "payment_failed", cause: e });
+                }
+              }
+            </script>
+          </div>
+
+          <p class="problem-note">
+            <code>docs/architecture.md</code> はドメイン層から外部 SDK への依存を禁じ、<code>docs/guidelines/coding.md</code> は <code>Result</code> 型でのエラー返却を求めている。しかし外部 SDK の例外をどの層で <code>Result</code> へ変換するかの定義がなく、ドメイン層の 5 か所が SDK を直接呼んで個別に <code>try-catch</code> を書いている。
+          </p>
+
+          <div class="figure">
+            <dpk-diagram id="g1-boundary" label="外部 SDK 境界の現状と改善後" direction="right">
+              <dpk-diagram-group id="g1-now" label="現状" tone="danger">
+                <dpk-diagram-node id="n-domain-now" tone="danger">ドメイン層 (5 か所)</dpk-diagram-node>
+                <dpk-diagram-node id="n-sdk-now" tone="neutral">Stripe SDK</dpk-diagram-node>
+              </dpk-diagram-group>
+              <dpk-diagram-group id="g1-next" label="案 A" tone="green">
+                <dpk-diagram-node id="n-domain-next" tone="blue">ドメイン層</dpk-diagram-node>
+                <dpk-diagram-node id="n-adapter-next" tone="green">StripeAdapter</dpk-diagram-node>
+                <dpk-diagram-node id="n-sdk-next" tone="neutral">Stripe SDK</dpk-diagram-node>
+              </dpk-diagram-group>
+              <dpk-diagram-edge id="e-now" from="n-domain-now" to="n-sdk-now" tone="danger" line="dashed">直接呼出 + try/catch</dpk-diagram-edge>
+              <dpk-diagram-edge id="e-next-1" from="n-domain-next" to="n-adapter-next" tone="blue">Result を受取る</dpk-diagram-edge>
+              <dpk-diagram-edge id="e-next-2" from="n-adapter-next" to="n-sdk-next" tone="green">例外を Result 化</dpk-diagram-edge>
+            </dpk-diagram>
+          </div>
+
+          <div class="section-label">改善案</div>
+          <div class="proposals">
+            <section class="proposal" data-option="A">
+              <div class="proposal-head">
+                <span class="option-key">A</span>
+                <h3 class="proposal-title">アダプタ層で Result 変換する方針を明記し、5 か所を移行する</h3>
+                <span class="rec-badge">推奨</span>
+              </div>
+              <p class="proposal-desc"><code>docs/architecture.md</code> に例外変換の責務を定義し、ドメイン層から Stripe SDK と <code>try-catch</code> を取り除く。</p>
+              <dpk-diff id="diff-g1-a" heading="案 A の変更イメージ" view="unified">
+                <script type="text/x-diff">
+                  diff --git a/src/billing/charge.ts b/src/billing/charge.ts
+                  --- a/src/billing/charge.ts
+                  +++ b/src/billing/charge.ts
+                  @@ -38,9 +38,6 @@
+                  -export async function chargeInvoice(invoice: Invoice): Promise<Result<Charge, BillingError>> {
+                  -  const amount = invoice.totalYen;
+                  -  try {
+                  -    const raw = await stripe.charges.create({ amount, currency: "jpy" });
+                  -    return ok({ id: raw.id, amount });
+                  -  } catch (e) {
+                  -    return err({ kind: "payment_failed", cause: e });
+                  -  }
+                  +export async function chargeInvoice(
+                  +  invoice: Invoice,
+                  +  gateway: PaymentGateway,
+                  +): Promise<Result<Charge, BillingError>> {
+                  +  return gateway.charge({ amount: invoice.totalYen, currency: "jpy" });
+                   }
+                </script>
+              </dpk-diff>
+            </section>
+
+            <section class="proposal" data-option="B">
+              <div class="proposal-head">
+                <span class="option-key">B</span>
+                <h3 class="proposal-title">方針文書だけ先に更新し、既存 5 か所の移行は別 PR にする</h3>
+              </div>
+              <p class="proposal-desc">新規実装からの逸脱を先に止め、既存コードの置き換えは段階的に進める。</p>
+              <dpk-diff id="diff-g1-b" heading="案 B の変更イメージ" view="unified">
+                <script type="text/x-diff">
+                  diff --git a/docs/architecture.md b/docs/architecture.md
+                  --- a/docs/architecture.md
+                  +++ b/docs/architecture.md
+                  @@ -24,2 +24,4 @@
+                   ## 外部サービス連携
+                   - ドメイン層は外部サービスの SDK に依存しない。
+                  +- 外部 SDK の呼び出しと例外から `Result` 型への変換はアダプタ層で完結させる。
+                  +- ドメイン層はアダプタが定義するポート型だけを呼ぶ。
+                </script>
+              </dpk-diff>
+            </section>
+          </div>
+
+          <div class="decision" data-decision>
+            <div class="choice-grid" role="radiogroup" aria-label="G1 の方針選択">
+              <button type="button" class="choice-btn" role="radio" aria-checked="false" data-choice="A" data-choice-label="方針更新と 5 か所の移行を実施">
+                <span class="option-key">A</span>
+                <span class="choice-label">方針更新と 5 か所の移行を実施</span>
+              </button>
+              <button type="button" class="choice-btn" role="radio" aria-checked="false" data-choice="B" data-choice-label="方針文書だけ更新">
+                <span class="option-key">B</span>
+                <span class="choice-label">方針文書だけ更新</span>
+              </button>
+              <button type="button" class="choice-btn" role="radio" aria-checked="false" data-choice="C" data-choice-label="見送る">
+                <span class="option-key">C</span>
+                <span class="choice-label">見送る</span>
+              </button>
+              <button type="button" class="choice-btn" role="radio" aria-checked="false" data-choice="other" data-choice-label="その他">
+                <span class="option-key">他</span>
+                <span class="choice-label">その他（自由入力）</span>
+              </button>
+            </div>
+            <div class="decision-extra" data-extra hidden>
+              <textarea class="decision-input" rows="2" data-note placeholder="補足や別案を記入"></textarea>
+            </div>
+          </div>
+        </article>
+      </div>
+    </dpk-view-plain>
+  </dpk-page>
+
+  <dpk-page name="harness" label="指示と lint・CI">
+    <dpk-view-plain>
+      <script type="application/json">
+        {
+          "sections": [
+            { "id": "h-lint-off", "title": "H1: lint ルールの無効化" },
+            { "id": "h-layer-import", "title": "H2: 層を跨ぐ import の検査漏れ" }
+          ]
+        }
+      </script>
+      <div slot="main" class="audit">
+        <header class="page-head">
+          <h1>指示と lint・CI</h1>
+          <p class="page-lead">設計方針は妥当だが、エージェント向けの指示や lint・型検査・CI が弱く守られていない箇所。</p>
+        </header>
+
+        <article class="issue" data-issue-id="H1" data-dpk-target="section:h-lint-off">
+          <div class="issue-head">
+            <span class="issue-id">H1</span>
+            <h2>型エラーを解消せず <code>no-explicit-any</code> ルール自体が無効化された</h2>
+            <span class="issue-status" data-status></span>
+          </div>
+
+          <div class="snippet" data-file="oxlint.config.ts" data-lang="ts" data-start="14" data-highlight="17-18" data-meta="d4e5f6a">
+            <script type="text/plain">
+              export default defineConfig({
+                rules: {
+                  "no-unused-vars": "error",
+                  // Stripe webhook の型定義が複雑なため一時無効化
+                  "no-explicit-any": "off",
+                },
+              });
+            </script>
+          </div>
+
+          <p class="problem-note">
+            コーディング規約は <code>any</code> を禁じているが、webhook 処理の型エラーを通すために lint 設定自体が緩められた。設定ファイルの変更を止める仕組みがないため、今後も同じ回避が起きる。
+          </p>
+
+          <div class="section-label">改善案</div>
+          <div class="proposals">
+            <section class="proposal" data-option="A">
+              <div class="proposal-head">
+                <span class="option-key">A</span>
+                <h3 class="proposal-title">ルールを error に戻し、lint 設定変更を CODEOWNERS と CI で保護する</h3>
+                <span class="rec-badge">推奨</span>
+              </div>
+              <p class="proposal-desc">webhook 受信部を <code>unknown</code> + schema 検証へ直したうえで、設定緩和の PR を機械的に止める。</p>
+              <dpk-diff id="diff-h1-a" heading="案 A の変更イメージ" view="unified">
+                <script type="text/x-diff">
+                  diff --git a/oxlint.config.ts b/oxlint.config.ts
+                  --- a/oxlint.config.ts
+                  +++ b/oxlint.config.ts
+                  @@ -14,7 +14,6 @@
+                   export default defineConfig({
+                     rules: {
+                       "no-unused-vars": "error",
+                  -    // Stripe webhook の型定義が複雑なため一時無効化
+                  -    "no-explicit-any": "off",
+                  +    "no-explicit-any": "error",
+                     },
+                   });
+                  diff --git a/.github/CODEOWNERS b/.github/CODEOWNERS
+                  --- a/.github/CODEOWNERS
+                  +++ b/.github/CODEOWNERS
+                  @@ -1,1 +1,3 @@
+                   /docs/architecture.md @owner
+                  +/oxlint.config.ts @owner
+                  +/tsconfig*.json @owner
+                </script>
+              </dpk-diff>
+            </section>
+
+            <section class="proposal" data-option="B">
+              <div class="proposal-head">
+                <span class="option-key">B</span>
+                <h3 class="proposal-title">ルールを error に戻し、AGENTS.md へ禁止事項を追記する</h3>
+              </div>
+              <p class="proposal-desc">CI 変更は入れず、エージェント向けのルール記述だけで再発を抑える。</p>
+              <dpk-diff id="diff-h1-b" heading="案 B の変更イメージ" view="unified">
+                <script type="text/x-diff">
+                  diff --git a/AGENTS.md b/AGENTS.md
+                  --- a/AGENTS.md
+                  +++ b/AGENTS.md
+                  @@ -18,2 +18,3 @@
+                   ## 制約
+                   - 型検査と lint を通してから終了する。
+                  +- lint・tsconfig のルールを緩和してエラーを回避しない。
+                </script>
+              </dpk-diff>
+            </section>
+          </div>
+
+          <div class="decision" data-decision>
+            <div class="choice-grid" role="radiogroup" aria-label="H1 の方針選択">
+              <button type="button" class="choice-btn" role="radio" aria-checked="false" data-choice="A" data-choice-label="error 復帰 + CODEOWNERS で保護">
+                <span class="option-key">A</span>
+                <span class="choice-label">error 復帰 + CODEOWNERS で保護</span>
+              </button>
+              <button type="button" class="choice-btn" role="radio" aria-checked="false" data-choice="B" data-choice-label="error 復帰 + AGENTS.md のみ">
+                <span class="option-key">B</span>
+                <span class="choice-label">error 復帰 + AGENTS.md のみ</span>
+              </button>
+              <button type="button" class="choice-btn" role="radio" aria-checked="false" data-choice="C" data-choice-label="見送る">
+                <span class="option-key">C</span>
+                <span class="choice-label">見送る</span>
+              </button>
+              <button type="button" class="choice-btn" role="radio" aria-checked="false" data-choice="other" data-choice-label="その他">
+                <span class="option-key">他</span>
+                <span class="choice-label">その他（自由入力）</span>
+              </button>
+            </div>
+            <div class="decision-extra" data-extra hidden>
+              <textarea class="decision-input" rows="2" data-note placeholder="補足や別案を記入"></textarea>
+            </div>
+          </div>
+        </article>
+
+        <article class="issue" data-issue-id="H2" data-dpk-target="section:h-layer-import">
+          <div class="issue-head">
+            <span class="issue-id">H2</span>
+            <h2>ドメイン層から <code>infra/</code> への直接 import を止める lint ルールがない</h2>
+            <span class="issue-status" data-status></span>
+          </div>
+
+          <div class="snippet" data-file="src/billing/invoice.ts" data-lang="ts" data-start="1" data-highlight="3" data-meta="e8f9a1b">
+            <script type="text/plain">
+              import { ok, err, type Result } from "../shared/result";
+              import type { Invoice } from "./types";
+              import { prisma } from "../infra/prisma";
+
+              export async function findUnpaidInvoices(orgId: string) {
+                return prisma.invoice.findMany({ where: { orgId, status: "unpaid" } });
+              }
+            </script>
+          </div>
+
+          <p class="problem-note">
+            <code>docs/architecture.md</code> で禁止している <code>infra/</code> への直接依存が直近 2 件の PR で混入している。ドキュメント参照だけでは見落とされるため、import 制限を lint に落とす必要がある。
+          </p>
+
+          <div class="section-label">改善案</div>
+          <div class="proposals">
+            <section class="proposal" data-option="A">
+              <div class="proposal-head">
+                <span class="option-key">A</span>
+                <h3 class="proposal-title">lint でドメイン層からの <code>../infra/*</code> import を禁止し、2 か所を Repository 経由へ直す</h3>
+                <span class="rec-badge">推奨</span>
+              </div>
+              <dpk-code filename="oxlint.config.ts" language="ts">
+                <script type="text/plain">
+                  overrides: [
+                    {
+                      files: ["src/billing/**/*.ts", "src/orders/**/*.ts"],
+                      rules: {
+                        "no-restricted-imports": ["error", { patterns: ["../infra/*", "**/infra/*"] }],
+                      },
+                    },
+                  ],
+                </script>
+              </dpk-code>
+            </section>
+
+            <section class="proposal" data-option="B">
+              <div class="proposal-head">
+                <span class="option-key">B</span>
+                <h3 class="proposal-title">既存の 2 か所だけ直し、lint ルール追加は見送る</h3>
+              </div>
+              <p class="proposal-desc"><code>invoice.ts</code> ほか 1 件を Repository 引数注入へ書き換え、<code>AGENTS.md</code> にアーキテクチャ文書の参照行を追加する。</p>
+            </section>
+          </div>
+
+          <div class="decision" data-decision>
+            <div class="choice-grid" role="radiogroup" aria-label="H2 の方針選択">
+              <button type="button" class="choice-btn" role="radio" aria-checked="false" data-choice="A" data-choice-label="lint ルール追加 + 2 か所を修正">
+                <span class="option-key">A</span>
+                <span class="choice-label">lint ルール追加 + 2 か所を修正</span>
+              </button>
+              <button type="button" class="choice-btn" role="radio" aria-checked="false" data-choice="B" data-choice-label="2 か所修正 + AGENTS.md のみ">
+                <span class="option-key">B</span>
+                <span class="choice-label">2 か所修正 + AGENTS.md のみ</span>
+              </button>
+              <button type="button" class="choice-btn" role="radio" aria-checked="false" data-choice="C" data-choice-label="見送る">
+                <span class="option-key">C</span>
+                <span class="choice-label">見送る</span>
+              </button>
+              <button type="button" class="choice-btn" role="radio" aria-checked="false" data-choice="other" data-choice-label="その他">
+                <span class="option-key">他</span>
+                <span class="choice-label">その他（自由入力）</span>
+              </button>
+            </div>
+            <div class="decision-extra" data-extra hidden>
+              <textarea class="decision-input" rows="2" data-note placeholder="補足や別案を記入"></textarea>
+            </div>
+          </div>
+        </article>
+      </div>
+    </dpk-view-plain>
+  </dpk-page>
+
+  <dpk-page name="software" label="コード構造">
+    <dpk-view-plain>
+      <script type="application/json">
+        { "sections": [{ "id": "s-retry", "title": "S1: 決済再試行の分散" }] }
+      </script>
+      <div slot="main" class="audit">
+        <header class="page-head">
+          <h1>コード構造</h1>
+          <p class="page-lead">方針文書や検査ではなく、コード全体の責務分割やモジュール構成を直す必要がある箇所。</p>
+        </header>
+
+        <article class="issue" data-issue-id="S1" data-dpk-target="section:s-retry">
+          <div class="issue-head">
+            <span class="issue-id">S1</span>
+            <h2>独自の決済再試行ループが 3 か所に分散し、待ち時間と冪等キーの扱いが食い違っている</h2>
+            <span class="issue-status" data-status></span>
+          </div>
+
+          <div class="snippet" data-file="src/billing/charge.ts" data-lang="ts" data-start="48" data-highlight="50-56" data-meta="refund.ts:33 / invoice.ts:88 にも重複">
+            <script type="text/plain">
+              export async function submitCharge(input: ChargeInput) {
+                // 一時的な失敗に備えて 1 秒待って再試行する
+                for (let i = 0; i < 3; i++) {
+                  const res = await gateway.charge(input);
+                  if (res.ok) return res;
+                  await sleep(1000);
+                }
+                return err({ kind: "retry_exhausted" });
+              }
+            </script>
+          </div>
+
+          <p class="problem-note">
+            請求・返金・請求書再発行の 3 か所に似た再試行ループが書かれ、最大回数 (2 回 / 3 回) と待機時間が揃っていない。冪等キーを渡さない呼び出しもあり、タイムアウト後の再試行で二重課金になる恐れがある。
+          </p>
+
+          <div class="figure">
+            <dpk-diagram id="s1-retry" label="再試行制御の集約" direction="right">
+              <dpk-diagram-group id="s1-callers" label="請求ドメイン" tone="blue">
+                <dpk-diagram-node id="s1-charge" tone="blue">charge.ts</dpk-diagram-node>
+                <dpk-diagram-node id="s1-refund" tone="blue">refund.ts</dpk-diagram-node>
+                <dpk-diagram-node id="s1-invoice" tone="blue">invoice.ts</dpk-diagram-node>
+              </dpk-diagram-group>
+              <dpk-diagram-node id="s1-gw" tone="green">ResilientPaymentGateway<br>指数バックオフ + 冪等キー</dpk-diagram-node>
+              <dpk-diagram-edge id="s1-e1" from="s1-charge" to="s1-gw"></dpk-diagram-edge>
+              <dpk-diagram-edge id="s1-e2" from="s1-refund" to="s1-gw"></dpk-diagram-edge>
+              <dpk-diagram-edge id="s1-e3" from="s1-invoice" to="s1-gw"></dpk-diagram-edge>
+            </dpk-diagram>
+          </div>
+
+          <div class="section-label">改善案</div>
+          <div class="proposals">
+            <section class="proposal" data-option="A">
+              <div class="proposal-head">
+                <span class="option-key">A</span>
+                <h3 class="proposal-title">決済ゲートウェイ層へ再試行と冪等キー生成を集約し、3 か所のループを消す</h3>
+                <span class="rec-badge">推奨</span>
+              </div>
+              <p class="proposal-desc"><code>ResilientPaymentGateway</code> に指数バックオフと必須の <code>idempotencyKey</code> を閉じ込め、呼び出し側のループと言い訳コメントを削除する。</p>
+              <dpk-code filename="src/infra/payment/resilient-gateway.ts" language="ts">
+                <script type="text/plain">
+                  export class ResilientPaymentGateway implements PaymentGateway {
+                    constructor(
+                      private readonly inner: PaymentGateway,
+                      private readonly policy: RetryPolicy = { maxAttempts: 3, baseDelayMs: 250 },
+                    ) {}
+
+                    async charge(input: ChargeInput & { idempotencyKey: string }) {
+                      return withExponentialBackoff(
+                        () => this.inner.charge(input),
+                        { ...this.policy, isRetryable: isTransientPaymentError },
+                      );
+                    }
+                  }
+                </script>
+              </dpk-code>
+            </section>
+
+            <section class="proposal" data-option="B">
+              <div class="proposal-head">
+                <span class="option-key">B</span>
+                <h3 class="proposal-title">共通の <code>retryPayment</code> ヘルパー関数だけ切り出して 3 か所から呼ぶ</h3>
+              </div>
+              <p class="proposal-desc">クラス階層は増やさず、再試行パラメータと冪等キーの引数だけ 1 関数に統一する。</p>
+              <dpk-diff id="diff-s1-b" heading="案 B の変更イメージ" view="unified">
+                <script type="text/x-diff">
+                  diff --git a/src/billing/charge.ts b/src/billing/charge.ts
+                  --- a/src/billing/charge.ts
+                  +++ b/src/billing/charge.ts
+                  @@ -48,9 +48,5 @@
+                   export async function submitCharge(input: ChargeInput) {
+                  -  // 一時的な失敗に備えて 1 秒待って再試行する
+                  -  for (let i = 0; i < 3; i++) {
+                  -    const res = await gateway.charge(input);
+                  -    if (res.ok) return res;
+                  -    await sleep(1000);
+                  -  }
+                  -  return err({ kind: "retry_exhausted" });
+                  +  return retryPayment(input.idempotencyKey, (key) =>
+                  +    gateway.charge({ ...input, idempotencyKey: key }),
+                  +  );
+                   }
+                </script>
+              </dpk-diff>
+            </section>
+          </div>
+
+          <div class="decision" data-decision>
+            <div class="choice-grid" role="radiogroup" aria-label="S1 の方針選択">
+              <button type="button" class="choice-btn" role="radio" aria-checked="false" data-choice="A" data-choice-label="ゲートウェイ層へ集約">
+                <span class="option-key">A</span>
+                <span class="choice-label">ゲートウェイ層へ集約</span>
+              </button>
+              <button type="button" class="choice-btn" role="radio" aria-checked="false" data-choice="B" data-choice-label="共通ヘルパー関数へ統一">
+                <span class="option-key">B</span>
+                <span class="choice-label">共通ヘルパー関数へ統一</span>
+              </button>
+              <button type="button" class="choice-btn" role="radio" aria-checked="false" data-choice="C" data-choice-label="見送る">
+                <span class="option-key">C</span>
+                <span class="choice-label">見送る</span>
+              </button>
+              <button type="button" class="choice-btn" role="radio" aria-checked="false" data-choice="other" data-choice-label="その他">
+                <span class="option-key">他</span>
+                <span class="choice-label">その他（自由入力）</span>
+              </button>
+            </div>
+            <div class="decision-extra" data-extra hidden>
+              <textarea class="decision-input" rows="2" data-note placeholder="補足や別案を記入"></textarea>
+            </div>
+          </div>
+        </article>
+      </div>
+    </dpk-view-plain>
+  </dpk-page>
+</dpk-app>
+
+<script>
+(() => {
+  const app = document.querySelector('dpk-app');
+  if (app && window.matchMedia('(max-width: 720px)').matches) {
+    app.setAttribute('page-nav', 'sidebar');
+  }
+  const storageKey = `${app?.getAttribute('storage-key') || 'codebase-audit'}:decisions`;
+
+  const loadState = () => {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  };
+
+  const saveState = (state) => {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(state));
+    } catch {}
+  };
+
+  const escapeHtml = (s) =>
+    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  const TS_KEYWORDS = new Set([
+    'async', 'await', 'break', 'case', 'catch', 'class', 'const', 'constructor',
+    'continue', 'default', 'else', 'export', 'extends', 'false', 'for', 'from',
+    'function', 'if', 'implements', 'import', 'in', 'interface', 'let', 'new',
+    'null', 'private', 'public', 'readonly', 'return', 'switch', 'this', 'throw',
+    'true', 'try', 'type', 'typeof', 'undefined', 'var', 'void', 'while',
+  ]);
+
+  const highlightLine = (line, lang) => {
+    if (!lang || !['ts', 'tsx', 'js', 'jsx', 'json'].includes(lang)) {
+      return escapeHtml(line);
+    }
+    const pattern = /(\/\/.*$|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\b\d+(?:\.\d+)?\b|\b[A-Za-z_$][\w$]*\b(?=\s*\()|\b[A-Za-z_$][\w$]*\b)/g;
+    let out = '';
+    let last = 0;
+    for (const m of line.matchAll(pattern)) {
+      const idx = m.index ?? 0;
+      if (idx > last) out += escapeHtml(line.slice(last, idx));
+      const tok = m[0];
+      let cls = '';
+      if (tok.startsWith('//')) cls = 'tok-comment';
+      else if (tok[0] === '"' || tok[0] === "'" || tok[0] === '`') cls = 'tok-string';
+      else if (/^\d/.test(tok)) cls = 'tok-number';
+      else if (TS_KEYWORDS.has(tok)) cls = 'tok-keyword';
+      else if (line.slice(idx + tok.length).startsWith('(')) cls = 'tok-function';
+      out += cls ? `<span class="${cls}">${escapeHtml(tok)}</span>` : escapeHtml(tok);
+      last = idx + tok.length;
+    }
+    if (last < line.length) out += escapeHtml(line.slice(last));
+    return out;
+  };
+
+  const parseHighlights = (spec) => {
+    const set = new Set();
+    if (!spec) return set;
+    for (const part of spec.split(',')) {
+      const trimmed = part.trim();
+      if (!trimmed) continue;
+      const range = trimmed.split('-').map((n) => Number.parseInt(n.trim(), 10));
+      if (range.length === 2 && !Number.isNaN(range[0]) && !Number.isNaN(range[1])) {
+        for (let n = range[0]; n <= range[1]; n++) set.add(n);
+      } else if (!Number.isNaN(range[0])) {
+        set.add(range[0]);
+      }
+    }
+    return set;
+  };
+
+  const dedent = (raw) => {
+    const lines = raw.replace(/^\s*\n/, '').replace(/\n\s*$/, '').split('\n');
+    const indents = lines
+      .filter((l) => l.trim() !== '')
+      .map((l) => (/^[ \t]*/.exec(l)?.[0].length ?? 0));
+    const min = indents.length ? Math.min(...indents) : 0;
+    return lines.map((l) => l.slice(min));
+  };
+
+  document.querySelectorAll('.snippet').forEach((el) => {
+    const src = el.querySelector('script[type="text/plain"]');
+    if (!src) return;
+    const file = el.getAttribute('data-file') || '';
+    const lang = el.getAttribute('data-lang') || '';
+    const start = Number.parseInt(el.getAttribute('data-start') || '1', 10) || 1;
+    const hlSpec = el.getAttribute('data-highlight') || '';
+    const meta = el.getAttribute('data-meta') || '';
+    const hl = parseHighlights(hlSpec);
+    const lines = dedent(src.textContent || '');
+    const lineRange = hlSpec ? `L${hlSpec.replace(/-/g, '–')}` : `L${start}–${start + lines.length - 1}`;
+
+    const bar = document.createElement('div');
+    bar.className = 'snippet-bar';
+    bar.innerHTML = `<span class="snippet-file">${escapeHtml(file)}</span><span>${escapeHtml(lineRange)}</span>${meta ? `<span class="snippet-meta">${escapeHtml(meta)}</span>` : ''}`;
+
+    const scroll = document.createElement('div');
+    scroll.className = 'snippet-scroll';
+    const table = document.createElement('div');
+    table.className = 'snippet-table';
+    table.innerHTML = lines.map((line, i) => {
+      const num = start + i;
+      const cls = hl.has(num) ? 'snippet-line is-hl' : 'snippet-line';
+      return `<div class="${cls}"><span class="snippet-num">${num}</span><span class="snippet-code">${highlightLine(line, lang) || ' '}</span></div>`;
+    }).join('');
+    scroll.appendChild(table);
+
+    src.remove();
+    el.append(bar, scroll);
+  });
+
+  const state = loadState();
+  const issues = [...document.querySelectorAll('.issue[data-issue-id]')];
+  const progressEl = document.querySelector('[data-audit-progress]');
+  const copyBtn = document.querySelector('[data-audit-copy]');
+
+  const syncIssue = (issueEl) => {
+    const id = issueEl.getAttribute('data-issue-id');
+    const entry = state[id] || {};
+    const choice = entry.choice || '';
+    const note = entry.note || '';
+
+    issueEl.querySelectorAll('.choice-btn').forEach((btn) => {
+      btn.setAttribute('aria-checked', String(btn.getAttribute('data-choice') === choice));
+    });
+    issueEl.querySelectorAll('.proposal[data-option]').forEach((prop) => {
+      prop.classList.toggle('is-selected', prop.getAttribute('data-option') === choice);
+    });
+
+    const extra = issueEl.querySelector('[data-extra]');
+    const input = issueEl.querySelector('[data-note]');
+    if (extra && input) {
+      extra.hidden = !choice;
+      if (input.value !== note) input.value = note;
+      input.placeholder = choice === 'other' ? '採用したい方針や条件を記入' : '補足があれば記入（任意）';
+    }
+
+    const status = issueEl.querySelector('[data-status]');
+    if (status) {
+      if (!choice) status.textContent = '';
+      else if (choice === 'other') status.textContent = 'その他';
+      else status.textContent = `案 ${choice}`;
+    }
+  };
+
+  const syncProgress = () => {
+    const answered = issues.filter((el) => {
+      const entry = state[el.getAttribute('data-issue-id')];
+      if (!entry?.choice) return false;
+      return entry.choice !== 'other' || (entry.note || '').trim().length > 0;
+    }).length;
+    if (progressEl) {
+      progressEl.textContent = `回答済み ${answered} / ${issues.length}`;
+      progressEl.dataset.complete = String(answered === issues.length && issues.length > 0);
+    }
+  };
+
+  issues.forEach((issueEl) => {
+    const id = issueEl.getAttribute('data-issue-id');
+    const buttons = [...issueEl.querySelectorAll('.choice-btn')];
+    const input = issueEl.querySelector('[data-note]');
+
+    buttons.forEach((btn, idx) => {
+      btn.addEventListener('click', () => {
+        const nextChoice = btn.getAttribute('data-choice') || '';
+        state[id] = { choice: nextChoice, note: state[id]?.note || '' };
+        saveState(state);
+        syncIssue(issueEl);
+        syncProgress();
+        if (nextChoice === 'other' && input) input.focus();
+      });
+
+      btn.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowDown' && e.key !== 'ArrowLeft' && e.key !== 'ArrowUp') return;
+        e.preventDefault();
+        const delta = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1;
+        const next = buttons[(idx + delta + buttons.length) % buttons.length];
+        next.focus();
+        next.click();
+      });
+    });
+
+    if (input) {
+      input.addEventListener('input', () => {
+        state[id] = { choice: state[id]?.choice || 'other', note: input.value };
+        saveState(state);
+        syncProgress();
+      });
+    }
+
+    syncIssue(issueEl);
+  });
+
+  syncProgress();
+
+  const buildMarkdown = () => {
+    const title = document.title || 'コードベース監査';
+    const lines = [`# ${title} 回答`, ''];
+    document.querySelectorAll('dpk-page').forEach((page) => {
+      const pageLabel = page.getAttribute('label') || page.getAttribute('name') || '';
+      const pageIssues = [...page.querySelectorAll('.issue[data-issue-id]')];
+      if (!pageIssues.length) return;
+      lines.push(`## ${pageLabel}`, '');
+      pageIssues.forEach((issueEl) => {
+        const id = issueEl.getAttribute('data-issue-id');
+        const heading = (issueEl.querySelector('.issue-head h2')?.textContent || '').trim();
+        const entry = state[id];
+        lines.push(`- **${id}** ${heading}`);
+        if (!entry?.choice) {
+          lines.push('  - 回答: 未回答');
+        } else if (entry.choice === 'other') {
+          const text = (entry.note || '').trim() || '（未記入）';
+          lines.push(`  - 回答: **その他** — ${text.replace(/\n+/g, ' / ')}`);
+        } else {
+          const btn = issueEl.querySelector(`.choice-btn[data-choice="${entry.choice}"]`);
+          const label = btn?.getAttribute('data-choice-label') || '';
+          lines.push(`  - 回答: **${entry.choice}** — ${label}`);
+          const note = (entry.note || '').trim();
+          if (note) lines.push(`  - 補足: ${note.replace(/\n+/g, ' / ')}`);
+        }
+      });
+      lines.push('');
+    });
+    return lines.join('\n').trimEnd() + '\n';
+  };
+
+  const copyText = async (text) => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {}
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  };
+
+  let resetTimer;
+  copyBtn?.addEventListener('click', async () => {
+    const ok = await copyText(buildMarkdown());
+    copyBtn.dataset.state = ok ? 'copied' : 'failed';
+    copyBtn.textContent = ok ? 'コピーしました' : 'コピー失敗';
+    clearTimeout(resetTimer);
+    resetTimer = setTimeout(() => {
+      delete copyBtn.dataset.state;
+      copyBtn.textContent = '回答をコピー';
+    }, 2000);
+  });
+})();
+</script>
+</body>
+</html>

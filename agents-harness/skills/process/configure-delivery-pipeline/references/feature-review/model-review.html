@@ -1,0 +1,313 @@
+<dpk-page name="model" label="モデル">
+  <dpk-board-formal-model-diagram id="task-comments-model" heading="タスクコメントのモデル">
+    <script type="application/json">
+{
+  "module": "taskComments",
+  "source": "specs/task-comments.qnt",
+  "bcs": [{ "id": "task-comments", "label": "タスクコメント (taskComments)" }],
+  "tags": ["aggregate-state", "action-result"],
+  "types": [
+    {
+      "name": "Comment",
+      "variants": [
+        "Posted({ taskId: TaskId, authorId: MemberId, body: Body })",
+        "Deleted({ taskId: TaskId, authorId: MemberId })"
+      ]
+    },
+    {
+      "name": "RejectReason",
+      "variants": [
+        "TaskNotFound",
+        "NotAMember",
+        "EmptyBody",
+        "BodyTooLong({ max: int, actual: int })",
+        "DuplicateComment",
+        "CommentNotFound",
+        "NotAuthor",
+        "AlreadyDeleted"
+      ]
+    },
+    { "name": "Result", "variants": ["Ok", "Rejected(RejectReason)"] }
+  ],
+  "constants": [
+    { "name": "MAX_BODY_LENGTH", "type": "int", "value": "2000" },
+    { "name": "TASKS", "type": "Set[TaskId]", "value": "既存のタスク t-1〜t-4" },
+    { "name": "MEMBERS", "type": "Set[MemberId]", "value": "Set(\"m-1\", \"m-2\", \"m-3\")" },
+    { "name": "COMMENT_IDS", "type": "Set[CommentId]", "value": "Set(\"c-1\", \"c-2\", \"c-3\")" },
+    { "name": "BODIES", "type": "Set[Body]", "value": "空・4 文字・2001 文字の本文" }
+  ],
+  "models": [
+    {
+      "id": "comments",
+      "bc": "task-comments",
+      "label": "コメント",
+      "signature": "CommentId -> Comment",
+      "tags": ["aggregate-state"],
+      "fields": [
+        { "name": "id", "type": "CommentId", "key": true },
+        { "name": "taskId", "type": "TaskId", "desc": "TASKS のどれか" },
+        { "name": "authorId", "type": "MemberId" },
+        { "name": "body", "type": "Body", "desc": "Posted のときだけ。length は前後の空白を除いた文字数" }
+      ]
+    },
+    {
+      "id": "lastResult",
+      "bc": "task-comments",
+      "label": "直前のアクション結果",
+      "signature": "Result",
+      "tags": ["action-result"],
+      "fields": []
+    }
+  ],
+  "invariants": [
+    {
+      "id": "belongs-to-known-task",
+      "scope": "local",
+      "model": "comments",
+      "title": "どのコメントも既存のタスクに属する",
+      "refs": ["comments.taskId"],
+      "status": "bounded",
+      "bound": "quint run --invariant invariants --max-samples 10000 --max-steps 20",
+      "expr": "comments.keys().forall(id => TASKS.contains(taskOf(comments.get(id))))"
+    },
+    {
+      "id": "body-within-limits",
+      "scope": "local",
+      "model": "comments",
+      "title": "投稿中のコメントの本文は 1 文字以上 MAX_BODY_LENGTH 文字以下",
+      "refs": ["comments.body"],
+      "status": "bounded",
+      "bound": "quint run --invariant invariants --max-samples 10000 --max-steps 20",
+      "expr": "Posted(c) => c.body.length >= 1 and c.body.length <= MAX_BODY_LENGTH"
+    }
+  ],
+  "actions": [
+    {
+      "id": "init",
+      "kind": "init",
+      "summary": "コメントが 1 件も無い状態で始める",
+      "writes": [
+        { "key": "noComments", "field": "comments", "label": "コメントを空にする", "expr": "comments' = Map()" },
+        { "key": "ok", "field": "lastResult", "label": "Ok にする" }
+      ]
+    },
+    {
+      "id": "postComment",
+      "params": "commentId: CommentId, taskId: TaskId, authorId: MemberId, body: Body",
+      "summary": "タスクにコメントを投稿する (プロトタイプの「コメントする」ボタン)",
+      "guards": [
+        { "key": "task", "field": "comments", "at": "comments.taskId", "label": "タスクが存在する (TaskNotFound)" },
+        { "key": "member", "field": "comments", "at": "comments.authorId", "label": "投稿者がメンバーである (NotAMember)" },
+        { "key": "nonEmpty", "field": "comments", "at": "comments.body", "label": "本文が空白だけではない (EmptyBody)" },
+        { "key": "maxLength", "field": "comments", "at": "comments.body", "label": "本文が MAX_BODY_LENGTH 文字以下 (BodyTooLong)" },
+        { "key": "unique", "field": "comments", "at": "comments.id", "label": "同じ commentId のコメントが無い (DuplicateComment)" }
+      ],
+      "writes": [
+        { "key": "posted", "field": "comments", "label": "Posted で追加する" },
+        { "key": "ok", "field": "lastResult", "label": "Ok にする" }
+      ]
+    },
+    {
+      "id": "deleteComment",
+      "params": "commentId: CommentId, actorId: MemberId",
+      "summary": "投稿者が自分のコメントを削除する (プロトタイプには UI が無い)",
+      "guards": [
+        { "key": "exists", "field": "comments", "at": "comments.id", "label": "コメントがある (CommentNotFound)" },
+        { "key": "author", "field": "comments", "at": "comments.authorId", "label": "actorId が投稿者である (NotAuthor)" },
+        { "key": "posted", "field": "comments", "label": "Posted である (AlreadyDeleted)" }
+      ],
+      "writes": [
+        { "key": "deleted", "field": "comments", "at": "comments.body", "label": "Deleted にし、本文を捨てる" },
+        { "key": "ok", "field": "lastResult", "label": "Ok にする" }
+      ]
+    }
+  ],
+  "machines": [
+    {
+      "id": "commentStatus",
+      "name": "コメントの状態",
+      "model": "comments",
+      "derive": "comments.get(commentId) のバリアント",
+      "states": [
+        { "id": "absent", "name": "未投稿", "code": "not(comments.has(commentId))", "kind": "initial" },
+        { "id": "posted", "name": "投稿中", "code": "Posted" },
+        { "id": "deleted", "name": "削除済み", "code": "Deleted", "kind": "terminal", "questions": "Q2" }
+      ],
+      "transitions": [
+        {
+          "id": "post",
+          "from": "absent",
+          "to": "posted",
+          "title": "postComment",
+          "guard": "タスクとメンバーが存在し、本文が 1〜MAX_BODY_LENGTH 文字",
+          "questions": "Q3 Q4"
+        },
+        {
+          "id": "delete",
+          "from": "posted",
+          "to": "deleted",
+          "title": "deleteComment",
+          "guard": "actorId が投稿者",
+          "questions": "Q1"
+        }
+      ]
+    }
+  ]
+}
+    </script>
+    <script type="application/json" data-dpk-grill>
+{
+  "questions": [
+    {
+      "id": "delete-in-scope",
+      "ref": "Q1",
+      "title": "コメントの削除を最初のリリースに含めるか？",
+      "description": "モデルには deleteComment があるが、プロトタイプのスレッドには削除の操作が無い。",
+      "options": [
+        { "id": "include", "label": "含める。プロトタイプの自分のコメントに削除メニューを足す" },
+        { "id": "exclude", "label": "含めない。モデルから deleteComment を外す" }
+      ]
+    },
+    {
+      "id": "deleted-display",
+      "ref": "Q2",
+      "title": "削除したコメントをスレッドにどう表示するか？",
+      "description": "モデルは削除したコメントを Deleted として残し、本文だけを捨てる。一覧の件数バッジは Posted だけを数える想定である。",
+      "options": [
+        { "id": "tombstone", "label": "「このコメントは削除されました」をスレッドに残す" },
+        { "id": "hide", "label": "スレッドから消す。Deleted はモデル上の記録だけにする" }
+      ]
+    },
+    {
+      "id": "max-length",
+      "ref": "Q3",
+      "title": "本文の上限を 2000 文字にするか？",
+      "description": "プロトタイプの入力欄には上限が無く、超えたときの表示も無い。",
+      "options": [
+        { "id": "2000", "label": "2000 文字。入力欄に残り文字数を出し、超えたら送信できなくする" },
+        { "id": "no-limit", "label": "上限を設けない。MAX_BODY_LENGTH と BodyTooLong を外す" }
+      ]
+    },
+    {
+      "id": "done-task",
+      "ref": "Q4",
+      "title": "完了したタスクにもコメントを投稿できるか？",
+      "description": "モデルはタスクのステータスを見ずに投稿を受け付ける。",
+      "options": [
+        { "id": "allow", "label": "投稿できる (現在のモデルのまま)" },
+        { "id": "reject", "label": "完了したタスクへの投稿は TaskClosed で拒否する" }
+      ]
+    }
+  ]
+}
+    </script>
+    <dpk-code slot="code" language="quint" filename="task-comments.qnt">
+      <script type="text/plain" data-source="specs/task-comments.qnt"></script>
+    </dpk-code>
+  </dpk-board-formal-model-diagram>
+</dpk-page>
+
+<dpk-page name="erd" label="ERD">
+  <dpk-board-er-diagram id="task-comments-erd" heading="タスクコメントのテーブル">
+    <script type="application/json">
+{
+  "before": {
+    "tables": [
+      {
+        "id": "members",
+        "name": "メンバー",
+        "fields": [
+          { "id": "id", "type": "text", "key": "PK" },
+          { "id": "name", "type": "text" },
+          { "id": "initials", "type": "text", "description": "アバターに出す 1 文字" }
+        ]
+      },
+      {
+        "id": "tasks",
+        "name": "タスク",
+        "fields": [
+          { "id": "id", "type": "text", "key": "PK" },
+          { "id": "title", "type": "text" },
+          { "id": "description", "type": "text" },
+          { "id": "status", "type": "task_status", "description": "todo / in_progress / done" },
+          { "id": "assignee_id", "type": "text", "key": "FK", "ref": "members.id", "nullable": true, "label": "担当する" },
+          { "id": "due_date", "type": "date", "nullable": true },
+          { "id": "updated_at", "type": "timestamptz" }
+        ]
+      }
+    ]
+  },
+  "after": {
+    "tables": [
+      {
+        "id": "members",
+        "name": "メンバー",
+        "fields": [
+          { "id": "id", "type": "text", "key": "PK" },
+          { "id": "name", "type": "text" },
+          { "id": "initials", "type": "text", "description": "アバターに出す 1 文字" }
+        ]
+      },
+      {
+        "id": "tasks",
+        "name": "タスク",
+        "fields": [
+          { "id": "id", "type": "text", "key": "PK" },
+          { "id": "title", "type": "text" },
+          { "id": "description", "type": "text" },
+          { "id": "status", "type": "task_status", "description": "todo / in_progress / done" },
+          { "id": "assignee_id", "type": "text", "key": "FK", "ref": "members.id", "nullable": true, "label": "担当する" },
+          { "id": "due_date", "type": "date", "nullable": true },
+          { "id": "updated_at", "type": "timestamptz" }
+        ]
+      },
+      {
+        "id": "comments",
+        "name": "タスクコメント",
+        "tags": ["今回の設計"],
+        "fields": [
+          { "id": "id", "type": "text", "key": "PK", "description": "モデルの CommentId。重複は DuplicateComment" },
+          {
+            "id": "task_id",
+            "type": "text",
+            "key": "FK",
+            "ref": "tasks.id",
+            "label": "コメントを持つ",
+            "description": "存在しないタスクは TaskNotFound",
+            "questions": "Q4@model"
+          },
+          {
+            "id": "author_id",
+            "type": "text",
+            "key": "FK",
+            "ref": "members.id",
+            "label": "投稿する",
+            "description": "メンバーでなければ NotAMember。削除できるのはこの投稿者だけ"
+          },
+          {
+            "id": "body",
+            "type": "text",
+            "nullable": true,
+            "description": "投稿中は前後の空白を除いて 1〜2000 文字。削除すると NULL",
+            "questions": "Q3@model"
+          },
+          { "id": "posted_at", "type": "timestamptz", "description": "スレッドの並び順" },
+          {
+            "id": "deleted_at",
+            "type": "timestamptz",
+            "nullable": true,
+            "description": "NULL なら投稿中 (Posted)、値があれば削除済み (Deleted)",
+            "questions": "Q1@model Q2@model"
+          }
+        ],
+        "constraints": [
+          { "kind": "check", "expression": "(deleted_at IS NULL) = (body IS NOT NULL)" },
+          { "kind": "check", "expression": "body IS NULL OR char_length(btrim(body)) BETWEEN 1 AND 2000" }
+        ]
+      }
+    ]
+  }
+}
+    </script>
+  </dpk-board-er-diagram>
+</dpk-page>
