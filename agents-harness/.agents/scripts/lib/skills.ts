@@ -52,17 +52,38 @@ export interface ListSkillsOptions {
   group?: string
 }
 
+export const EXTERNAL_GROUP_DIR = 'external'
+
+interface GroupDir {
+  group: string
+  dir: string
+}
+
+const listGroupDirs = (root: string): GroupDir[] => {
+  const groups: GroupDir[] = []
+  for (const entry of readdirSync(root, { withFileTypes: true })) {
+    if (!entry.isDirectory() || entry.name.startsWith('.')) continue
+    const dir = join(root, entry.name)
+    if (entry.name === EXTERNAL_GROUP_DIR) {
+      for (const ext of readdirSync(dir, { withFileTypes: true })) {
+        if (!ext.isDirectory() || ext.name.startsWith('.')) continue
+        groups.push({ group: ext.name, dir: join(dir, ext.name) })
+      }
+      continue
+    }
+    groups.push({ group: entry.name, dir })
+  }
+  return groups
+}
+
 export function listSkills(opts: ListSkillsOptions = {}): SkillMeta[] {
   const root = opts.skillsDir ?? SKILLS_DIR
   if (!existsSync(root)) return []
 
   const results: SkillMeta[] = []
-  for (const groupEntry of readdirSync(root, { withFileTypes: true })) {
-    if (!groupEntry.isDirectory()) continue
-    if (groupEntry.name.startsWith('.')) continue
-    if (opts.group && groupEntry.name !== opts.group) continue
+  for (const { group, dir: groupDir } of listGroupDirs(root)) {
+    if (opts.group && group !== opts.group) continue
 
-    const groupDir = join(root, groupEntry.name)
     for (const skillEntry of readdirSync(groupDir, { withFileTypes: true })) {
       if (!skillEntry.isDirectory()) continue
       if (skillEntry.name.startsWith('.')) continue
@@ -78,8 +99,8 @@ export function listSkills(opts: ListSkillsOptions = {}): SkillMeta[] {
 
       results.push({
         name,
-        group: groupEntry.name,
-        id: `${groupEntry.name}/${name}`,
+        group,
+        id: `${group}/${name}`,
         description: fm.description || '',
         modelInvocable: fm.modelInvocable === true,
         command,

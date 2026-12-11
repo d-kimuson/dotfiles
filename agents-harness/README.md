@@ -3,6 +3,7 @@
 - User Scope に配置する私専用のハーネス
 - `.agents/` が `~/.agents` の正本（`AGENTS.md`、`config/models.json`、`references/transports/`、`scripts/ah.ts`、`troubleshots/`（ユーザースコープのハーネスの不都合の記録）、マシン固有の `config/*.local.json`・`poteto-mode/`・`state/`）。chezmoi (`chezmoi/symlink_dot_agents.tmpl`) が `~/.agents` をここへの symlink にする
 - `skills/{group}/{name}/SKILL.md` だけはネイティブの `~/.agents/skills` 自動発見を避けるため `.agents/` の外に置き、`ah` CLI (`~/.agents/scripts/ah.ts` → `~/.local/bin/ah`) 経由でスキル一覧の取得 (`ah load-context`) と動的検索・読み込み (`ah skills search` / `ah skills read`) を行う
+- 外部リポジトリの skill は `skills/external/{group}/{name}/` に置き、`ah skills add` / `outdated` / `update` / `remove` で取得元とバージョンを `skills/external/skills-lock.json` に記録して管理する (`docs/coding-agents.md`)
 - frontmatter に `command: true`（またはコマンド名）を持つスキルは、`ah commands deliver` により Claude Code (`~/.claude/commands/`)・Pi (`~/.pi/agent/prompts/`)・Codex (`~/.codex/prompts/`)・Command Code (`~/.commandcode/commands/`)・Antigravity (`~/.gemini/config/skills/<cmd>/SKILL.md`) 向けの slash command を機械的に生成する
 - `.agents/config/models.json`（→ `~/.agents/config/models.json`）がロール別モデル候補とパネルの正本（Git 管理）。環境ごとの `transport` と利用可能 `providers` は Git 管理外の `~/.agents/config/providers.local.json`（または環境変数 `AH_TRANSPORT` / `AH_PROVIDERS`）で指定し、`ah models` が自動でフィルタして返す
 - `ah transport` でこの環境の SubAgent / IndependentAgent 起動手順（`.agents/references/transports/<transport>.md`）のみを取得できる

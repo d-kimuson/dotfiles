@@ -33,19 +33,22 @@ Claude Code on the web では、`chezmoi apply ~/.agents ~/.claude/CLAUDE.md ~/.
 
 セットアップスクリプトと更新手順の正本は [docs/claude-code-generic-env.md](claude-code-generic-env.md) を参照する。
 
-### 外部 skill (skills CLI)
+### 外部 skill
 
-外部リポジトリの skill は `npx skills add` で global にインストールする。インストール結果は `agents-harness/.agents/skills/` に入る (`docs/overview.md`)。git で commit すれば取り込みは完了する。
-全 Agent が `~/.agents/skills` を参照するため、universal 配置になる `-a codex` を指定する。
-`~/.claude/skills` は `~/.agents/skills` への symlink なので、`claude-code` を指定しない。
+外部リポジトリの skill は `agents-harness/skills/external/<group>/<skill>/` に置き、`ah skills` で追加・更新する。
+取得元・commit・フォルダの tree SHA は `agents-harness/skills/external/skills-lock.json` に記録し、Git 管理する。
+`<group>` は製品名 (`cloudflare`、`orca`) か、製品にまとまらないものは owner 名 (`d-kimuson`) にする。
+group 名は `external/` の外のグループと重ねない。
 
 ```bash
-npx skills add <owner>/<repo> -g -a codex -s <skill> -y
+ah skills add <owner>/<repo> --skill <skill> [--group <group>] [--ref <branch|tag>]  # group の既定は owner
+ah skills outdated                                             # 取得元との差分を表示する
+ah skills update [<group>/<skill>|<group>]...                  # 取得元の最新に置き換える
+ah skills remove <group>/<skill>|<group>
 ```
 
-`~/.agents/.skill-lock.json` も Git 管理しているため、別マシンでも `npx skills update -g` と `npx skills list -g` が機能する。
-更新後は Git diff を確認する。
-コピー配布する Claude Code on the web には、このロックを配らない (`--profile claude-code-web`)。配布先で skill を追加・更新せず、正本を更新してから配り直す。
+`update` は手元で改変した skill を上書きせず、`--force` を付けたときだけ置き換える。
+更新後は Git diff を確認してからコミットする。
 
 外部 CLI の自動生成物やマシン固有ファイルなど、Git 管理外にする対象は `agents-harness/.gitignore` で除外している。
 

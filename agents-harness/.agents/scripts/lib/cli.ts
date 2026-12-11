@@ -21,6 +21,12 @@ import {
   resolveSkill,
   searchSkills,
 } from './skills.ts'
+import {
+  addExternalSkills,
+  checkExternalSkills,
+  removeExternalSkills,
+  updateExternalSkills,
+} from './external-skills.ts'
 import { formatSubscriptionsText, loadSubscriptions } from './subscriptions.ts'
 import {
   applyLinesToDocument,
@@ -47,6 +53,10 @@ Usage:
   ah load-context
   ah skills search [--group <group>] [query]
   ah skills read <name|group/name>
+  ah skills add <owner/repo|git-url> [--skill <name>]... [--all] [--group <group>] [--ref <branch|tag>]
+  ah skills outdated [<group/name|group>]...
+  ah skills update [<group/name|group>]... [--force]
+  ah skills remove <group/name|group>...
   ah commands deliver [--dry-run]
   ah models [role] | --panel <name>
   ah transport [--name]
@@ -181,8 +191,78 @@ function cmdSkills(args: string[]): number {
     return 0
   }
 
-  console.error('Usage: ah skills <search|read> ...')
+  if (sub === 'add') return cmdSkillsAdd(rest)
+  if (sub === 'outdated') return cmdSkillsOutdated(rest)
+  if (sub === 'update') return cmdSkillsUpdate(rest)
+  if (sub === 'remove') return cmdSkillsRemove(rest)
+
+  console.error('Usage: ah skills <search|read|add|outdated|update|remove> ...')
   return 1
+}
+
+const SKILLS_ADD_USAGE =
+  'Usage: ah skills add <owner/repo|git-url> [--skill <name>]... [--all] [--group <group>] [--ref <branch|tag>]'
+
+function cmdSkillsAdd(args: string[]): number {
+  const skills: string[] = []
+  let source: string | undefined
+  let group: string | undefined
+  let ref: string | undefined
+  let all = false
+  for (let i = 0; i < args.length; i++) {
+    const cur = args[i]
+    const next = args[i + 1]
+    if ((cur === '--skill' || cur === '-s') && next !== undefined) {
+      skills.push(next)
+      i++
+    } else if (cur === '--group' && next !== undefined) {
+      group = next
+      i++
+    } else if (cur === '--ref' && next !== undefined) {
+      ref = next
+      i++
+    } else if (cur === '--all') {
+      all = true
+    } else if (cur !== undefined && !cur.startsWith('-') && source === undefined) {
+      source = cur
+    } else {
+      console.error(SKILLS_ADD_USAGE)
+      return 1
+    }
+  }
+  if (!source) {
+    console.error(SKILLS_ADD_USAGE)
+    return 1
+  }
+  const added = addExternalSkills({ source, skills, all, group, ref })
+  for (const id of added) console.log(`+ ${id}`)
+  return 0
+}
+
+function cmdSkillsOutdated(args: string[]): number {
+  const states = checkExternalSkills(args)
+  for (const s of states) {
+    console.log(`${s.status.padEnd(10)} ${s.id} (${s.entry.source}@${s.remoteCommit.slice(0, 7)})`)
+  }
+  return states.some((s) => s.status !== 'up-to-date') ? 1 : 0
+}
+
+function cmdSkillsUpdate(args: string[]): number {
+  const force = args.includes('--force')
+  const targets = args.filter((a) => a !== '--force')
+  const { updated, skipped } = updateExternalSkills({ targets, force })
+  for (const id of updated) console.log(`updated   ${id}`)
+  for (const s of skipped) {
+    const hint = s.status === 'modified' ? 'local changes; pass --force to overwrite' : 'removed upstream'
+    console.log(`skipped   ${s.id} (${hint})`)
+  }
+  if (updated.length === 0 && skipped.length === 0) console.log('(all up to date)')
+  return skipped.length > 0 ? 1 : 0
+}
+
+function cmdSkillsRemove(args: string[]): number {
+  for (const id of removeExternalSkills(args)) console.log(`- ${id}`)
+  return 0
 }
 
 function cmdCommands(args: string[]): number {

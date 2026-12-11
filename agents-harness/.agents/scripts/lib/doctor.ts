@@ -17,6 +17,7 @@ import {
 } from './paths.ts'
 import { openBoardDb } from './poteto-mode/db.ts'
 import { validatePlaybooks } from './poteto-mode/validate.ts'
+import { findLockDrift } from './external-skills.ts'
 import { listModelInvocableSkills, listSkills } from './skills.ts'
 
 export interface DoctorCheck {
@@ -54,6 +55,25 @@ export function runDoctor(): DoctorCheck[] {
     status: skills.length > 0 ? 'ok' : 'warn',
     detail: `${skills.length} skill(s) discovered (${invocableSkills.length} model-invocable, ${commandSkills.length} command)`,
   })
+
+  try {
+    const drift = findLockDrift()
+    const problems = [
+      ...drift.untracked.map((id) => `${id} is not in the lock`),
+      ...drift.missing.map((id) => `${id} is locked but missing`),
+    ]
+    checks.push({
+      name: 'external-skills-lock',
+      status: problems.length === 0 ? 'ok' : 'warn',
+      detail: problems.length === 0 ? 'lock matches skills/external/' : problems.join('; '),
+    })
+  } catch (err) {
+    checks.push({
+      name: 'external-skills-lock',
+      status: 'fail',
+      detail: err instanceof Error ? err.message : String(err),
+    })
+  }
 
   checks.push({
     name: 'poteto-mode-home',

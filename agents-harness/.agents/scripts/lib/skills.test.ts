@@ -35,7 +35,7 @@ body`)
     assert.equal(fm.command, true)
   })
 
-  it('discovers grouped skills, filters model-invocable/group, searches, and resolves by id or name', () => {
+  it('discovers grouped and external skills, filters model-invocable/group, searches, and resolves by id or name', () => {
     const root = mkdtempSync(join(tmpdir(), 'ah-skills-test-'))
     try {
       createSkill(
@@ -52,7 +52,7 @@ Playbook body`,
       )
       createSkill(
         root,
-        'cloudflare',
+        'external/cloudflare',
         'wrangler',
         `---
 name: wrangler

@@ -8,12 +8,7 @@
 
 ## Skills
 
-- 正本: `agents-harness/.agents/skills/` (`~/.agents/skills/`)
-- Claude / Codex: `~/.claude/skills`、`~/.codex/skills` は `~/.agents/skills` への symlink。
-- Command Code: `~/.agents/skills` を自動発見する。`~/.commandcode/skills` は作らない。
-- OpenCode: `~/.config/opencode/skills` を `~/.agents/skills` への symlink にする。
-- Pi: `~/.pi/agent/settings.json` の `skills` で `~/.agents/skills` を指定する。
-- 外部 skill は `npx skills add ... -a codex` で `~/.agents/skills` に入れる。実体は working tree なので、git で commit すれば取り込みは完了する。
+- 正本は `agents-harness/skills/{group}/{name}/SKILL.md` に置き、各 Agent のネイティブの skills 自動発見は使わずに `ah` CLI で読み込む。外部 skill は `agents-harness/skills/external/` に置き、`ah skills` で管理する (`docs/coding-agents.md`)。
 - import された複製 (`~/.commandcode/skills` など) は `run_once_before_*` で消す。
 
 ## Prompts
