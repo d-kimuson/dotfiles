@@ -8,6 +8,13 @@
       "treeSha": "c17a787898e9606bdb07ab6e69c650c2387e0fb4",
       "updatedAt": "2026-11-16T14:57:24.934Z"
     },
+    "cloudflare/artifacts": {
+      "source": "cloudflare/skills",
+      "path": "skills/artifacts",
+      "commit": "a1a43d22585ad23bc4e51dc45dd70be030315939",
+      "treeSha": "a5556e70a7784e0341378c1dc50eee99f2a55f8b",
+      "updatedAt": "2026-12-11T19:23:29.001Z"
+    },
     "cloudflare/basin": {
       "source": "cloudflare/skills",
       "path": "skills/basin",
@@ -28,6 +35,13 @@
       "commit": "a1a43d22585ad23bc4e51dc45dd70be030315939",
       "treeSha": "d2eb3d50d7472b8c295a125602d1e41d51dd831f",
       "updatedAt": "2026-12-11T19:17:39.116Z"
+    },
+    "cloudflare/cloudflare-app-bootstrap": {
+      "source": "cloudflare/skills",
+      "path": "skills/cloudflare-app-bootstrap",
+      "commit": "a1a43d22585ad23bc4e51dc45dd70be030315939",
+      "treeSha": "d4aa8e9b65f11fb57fc553530be846bc283c018c",
+      "updatedAt": "2026-12-11T19:23:29.082Z"
     },
     "cloudflare/cloudflare-email-service": {
       "source": "cloudflare/skills",
@@ -57,6 +71,20 @@
       "treeSha": "d6a4d7ccb05288d44da0cfc27ce13976bdf44df9",
       "updatedAt": "2026-11-16T14:57:24.943Z"
     },
+    "cloudflare/flagship": {
+      "source": "cloudflare/skills",
+      "path": "skills/flagship",
+      "commit": "a1a43d22585ad23bc4e51dc45dd70be030315939",
+      "treeSha": "ba24f1815e225dd90aeeb32e5f1eac8378d667df",
+      "updatedAt": "2026-12-11T19:23:29.163Z"
+    },
+    "cloudflare/frameworks-on-cloudflare": {
+      "source": "cloudflare/skills",
+      "path": "skills/frameworks-on-cloudflare",
+      "commit": "a1a43d22585ad23bc4e51dc45dd70be030315939",
+      "treeSha": "1da6d86ef39cbdbb9be887c7bb178222262996f1",
+      "updatedAt": "2026-12-11T19:23:29.243Z"
+    },
     "cloudflare/gateway-workers": {
       "source": "cloudflare/skills",
       "path": "skills/gateway-workers",
@@ -77,6 +105,13 @@
       "commit": "cbf893b954222276bf1af57e5f23379231e0efb9",
       "treeSha": "0b869493e493e9abf87ebaeffb6408293bbea8ae",
       "updatedAt": "2026-11-16T14:57:24.947Z"
+    },
+    "cloudflare/programmable-flow-protection": {
+      "source": "cloudflare/skills",
+      "path": "skills/programmable-flow-protection",
+      "commit": "a1a43d22585ad23bc4e51dc45dd70be030315939",
+      "treeSha": "806ae88bda989a7e4cf3afdecdbee49445f5fd28",
+      "updatedAt": "2026-12-11T19:23:29.327Z"
     },
     "cloudflare/sandbox-migrate-to-next": {
       "source": "cloudflare/skills",
@@ -119,6 +154,13 @@
       "commit": "cbf893b954222276bf1af57e5f23379231e0efb9",
       "treeSha": "82b367b39fd2b7fe77bd2859bd09b3cff80907c9",
       "updatedAt": "2026-11-16T14:57:24.951Z"
+    },
+    "cloudflare/workers-development": {
+      "source": "cloudflare/skills",
+      "path": "skills/workers-development",
+      "commit": "a1a43d22585ad23bc4e51dc45dd70be030315939",
+      "treeSha": "67f8d95d40b832dc8c6f30ccc2d5de94b2b84936",
+      "updatedAt": "2026-12-11T19:23:29.405Z"
     },
     "cloudflare/workers-profiling": {
       "source": "cloudflare/skills",
