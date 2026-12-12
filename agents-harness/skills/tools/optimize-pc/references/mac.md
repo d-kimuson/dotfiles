@@ -8,6 +8,7 @@ node <skill-dir>/scripts/measure-network-mac.ts > <record-dir>/before-network.js
 ```
 
 - それぞれ 30〜60 秒かかる。ネットワークの計測は回線に負荷をかけるため、大きなダウンロードや同期が動いていないときに実行する。`bytes` が null の場所は計測できていない (TCC の保護など)。`partial: true` は一部だけ読めた値である。
+- Claude Code のサンドボックスの中では `sysctl`・`ps`・`nix` が拒否され、値が null になる。計測と、`$HOME` を書き換える施策はサンドボックスの外で実行する。
 - 計測に無い大きい場所は `du -xhd1 ~`・`du -xhd1 ~/Library`・`docker system df` で探す。
 - `isLaptop` が true の場合、バッテリー消費を増やす提案 (常駐の追加、省電力の無効化) をしない。
 
