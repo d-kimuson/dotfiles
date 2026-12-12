@@ -9,10 +9,10 @@ Declarative development environment. All dependencies are defined in `flake.nix`
 ### Setup
 
 1. Copy `flake.nix` → customize `description` and `packages` list
-   - For Node.js projects, replace `pkgs.nodejs` with `pkgs.nodejs_<major>` matching the major of `.node-version` (e.g. `.node-version` = `26.x` → `pkgs.nodejs_26`). Plain `pkgs.nodejs` is nixpkgs' default LTS line and can lag behind `.node-version`. Check availability with `nix eval nixpkgs#nodejs_<major>.name` (fast; errors if the attr does not exist).
+   - For Node.js projects, replace `pkgs.nodejs` with `pkgs.nodejs_<major>` matching the major of `.node-version` (e.g. `.node-version` = `26.x` → `pkgs.nodejs_26`). Plain `pkgs.nodejs` is nixpkgs' default LTS line and can lag behind `.node-version`. Check availability with `nix eval nixpkgs#nodejs_<major>.name` (fast; errors if the attr does not exist). Note that nixpkgs can still lag `.node-version` within the same major (e.g. `.node-version` = `26.15.0` while `pkgs.nodejs_26` resolves to `26.14.0`): the direnv shell then provides a slightly older patch release than mise. Drift within the major is acceptable; do not chase exact patch parity.
 2. Copy `.envrc` — use the content as-is
 3. Run `git add flake.nix` (and `flake.lock` once generated). In a git repo, `use flake` only sees git-tracked files, so an untracked `flake.nix` makes `direnv allow` fail with "path ... does not exist".
-4. Run `direnv allow` to activate
+4. Run `direnv allow` to activate, then verify activation actually happened (e.g. `direnv exec . node --version`). `direnv allow` alone can exit 0 without creating `.direnv/` or `flake.lock`; the shell is only built on the first `direnv exec` / shell load.
 5. Add `.direnv/` to `.gitignore`
 
 ### Template Files

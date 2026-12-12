@@ -30,7 +30,9 @@ configs/
 
 When the `pnpm` on PATH (e.g. from nixpkgs) is older than `packageManager`, pnpm switches itself to the pinned version and records it under `packageManagerDependencies` in `pnpm-lock.yaml`. This is expected; commit it.
 
-Dependency build scripts are blocked unless listed in `allowBuilds` (pnpm fails with `ERR_PNPM_IGNORED_BUILDS`). The template allows `lefthook`; when another dependency needs its install script (e.g. `esbuild` once `tsx` is added), run `pnpm approve-builds <pkg>` or add it to `allowBuilds` yourself.
+Dependency build scripts are blocked unless listed in `allowBuilds` (pnpm fails with `ERR_PNPM_IGNORED_BUILDS`). The template allows `lefthook`; when another dependency needs its install script (e.g. `esbuild` once `tsx` is added), run `pnpm approve-builds <pkg>` or add it to `allowBuilds` yourself. The first `corepack use` install can warn that the `lefthook` permission matched no dependency (lefthook is not installed yet); that warning is harmless.
+
+Use `virtualStoreType: global` in the template, not the deprecated `enableGlobalVirtualStore: true` (pnpm 12.29 warns that pnpm 13 will not read the old key; `pnpm config list` shows the resolved equivalent as `virtualStoreType: "global"`).
 
 pnpm may also print "Agent skills awaiting approval" for packages that ship agent skills (e.g. `@tanstack/*`). Approving them (`pnpm approve`) is the user's decision — do not approve on their behalf.
 
@@ -143,6 +145,8 @@ Add test script to `package.json`:
 ```
 
 `vitest run` exits 1 when no test files exist, so the template ships `src/lib/clock.test.ts` (copy it with `src/lib/clock.ts`). Do not add `--passWithNoTests`; an empty suite in CI should be noticed.
+
+Vitest writes cache/output under `.vitest/` (e.g. `.vitest/json/output.json`). Add `.vitest/` to `.gitignore`: `oxfmt --ignore-path .gitignore` then skips it, otherwise `pnpm lint` fails on the generated JSON right after the first `pnpm test`.
 
 Copy `vitest.config.ts` and setup files:
 

@@ -120,7 +120,7 @@ For `prerender` mode, copy:
 - `{srcDirectory}/app/index/page.tsx`
 - `{srcDirectory}/app/home/page.tsx`
 
-For `spa` mode, `app/index/page.tsx` may contain the main UI directly instead of redirecting to `/home`.
+For `spa` mode, do not copy the template `app/index/page.tsx` (empty redirect) or `app/home/page.tsx`: `app/index/page.tsx` contains the main UI directly and no `/home` route exists. Those two template files are prerender-mode only.
 
 ### 6. Styles and Shared Layout
 

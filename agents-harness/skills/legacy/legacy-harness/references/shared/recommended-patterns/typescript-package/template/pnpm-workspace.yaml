@@ -1,7 +1,7 @@
 catalogMode: manual
 engineStrict: true
 saveExact: true
-enableGlobalVirtualStore: true
+virtualStoreType: global
 
 minimumReleaseAge: 1440
 
