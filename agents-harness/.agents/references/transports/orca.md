@@ -25,24 +25,25 @@ SubAgent（同一ワークスペース）と IndependentAgent（worktree 分離�
 SubAgent（同一ワークスペース）:
 
 ```bash
-orca agent launch --agent <agent-id> --model <model> --effort <effort> --prompt "<brief>" --json
+orca agent launch --agent <agent-id> --model <model> --effort <effort> --surface terminal --prompt "<brief>" --json
 ```
 
 IndependentAgent（現在のリポジトリの worktree 分離）:
 
 ```bash
-orca worktree create --name <task-name> --parent-worktree active --agent <agent-id> --model <model> --effort <effort> --prompt "<brief>" --json
+orca worktree create --name <task-name> --parent-worktree active --agent <agent-id> --model <model> --effort <effort> --surface terminal --prompt "<brief>" --json
 ```
 
 IndependentAgent（別リポジトリ）:
 
 ```bash
 orca repo add --path <clone-path> --json   # 未登録の場合のみ
-orca worktree create --repo path:<clone-path> --name <task-name> --no-parent --agent <agent-id> --model <model> --effort <effort> --prompt "<brief>" --json
+orca worktree create --repo path:<clone-path> --name <task-name> --no-parent --agent <agent-id> --model <model> --effort <effort> --surface terminal --prompt "<brief>" --json
 ```
 
+- 子は `--surface terminal` で起動する。チャットで起動した子は terminal handle を持たず、CLI から閉じられない
 - 別リポジトリの clone 先は orca の worktree 配置先 (`~/repos/<repo名>/`) と重ならない場所にする。重なると worktree が clone の中に作られ、untracked として見える
-- 結果の `outcome.outcome` が `journaled` か `handed-to-terminal` なら起動済み。`outcome.handle` が子の handle になる
+- 結果の `outcome.kind` が `terminal` (または `structured`) で、`prompt.outcome` が `journaled` か `handed-to-terminal` なら起動済み。`outcome.handle` が子の handle になる
 - 起動の応答が失われたときは、エラーに含まれる operationId を `--retry-launch <operationId>` に渡して同じコマンドを再実行する。新しい起動として再実行しない
 
 command-code は `orca agent launch` と `orca worktree create --agent` でモデルを指定できない (orca が `--model` を拒否する)。command-code は、orca の端末で CLI を直接起動する。IndependentAgent の場合は `--agent` なしの `orca worktree create` で worktree を作り、その worktree を `--worktree` に渡す:
@@ -65,6 +66,48 @@ orca orchestration send --to <parent-handle> --subject "<task-name>" --body-file
 ```
 
 親は待機中に orca から通知を受け、`orca orchestration check --json` で報告を読む。子の途中経過は `orca agent read <orca_session_id> --json` で読める。報告を受けたら、子の成果物 (ファイル・diff) を自分で確かめる。
+
+## 子の記録と終了
+
+起動の結果から、task-name・`runtime:model:effort`・子の terminal handle (起動結果の `outcome.handle`、command-code の子は `terminal.handle`)・worktree の id (IndependentAgent) を handoff に書く。`orca_session_id` が分かれば一緒に書く。
+
+子の利用が終わったら、報告を受けて成果物を確かめた後に次を行う。作業中の子を閉じると PTY ごと止まるので、閉じるのは確認の後にする。
+
+- 子の provider セッションを探し、hit の `sessionId` と `resumeCommand` を handoff に書く:
+
+  ```bash
+  orca search "<brief に含めた特徴的な語>" --agent <agent> --path <子の実行ディレクトリ> --since <起動時刻 (ISO 8601、オフセット付き)> --limit 5 --json
+  ```
+
+- 子のターミナルを閉じる:
+
+  ```bash
+  orca terminal close --terminal <handle> --json
+  ```
+
+  `orca terminal close --worktree <selector> --all` は workspace の全ターミナルと resume record を消すので使わない。
+
+- IndependentAgent の worktree は、変更を取り込んで不要になったら消す:
+
+  ```bash
+  orca worktree rm --worktree id:<repoId>::<path> --json
+  ```
+
+  新しいホストでは `--force` でもブランチは残る。`--delete-branch` は Orca が base へのマージを証明できたときだけブランチを消し、証明できなければ残る。`current`/`active` は渡せない。未コミットの変更がある worktree は消さない。
+
+- `orca terminal list --json` と `orca agent list --json` から子が消えたことを確かめる。
+
+## 閉じた子の再開
+
+閉じると子は Orca の一覧から消え、`orca agent show <orca_session_id>` は `places: []`、`orca agent read` は `agent_no_transcript` を返す。`orca_session_id` だけでは再開できない。
+
+provider のセッションは残るので、handoff に書いた `resumeCommand` を新しいターミナルで実行する。
+
+```bash
+orca terminal create --worktree id:<repoId>::<path> --title <task-name> --command "<resumeCommand>" --json
+```
+
+`--worktree` には子が動いていた worktree (`id:<repoId>::<path>`) を指定する。結果の `terminal.handle` は次の終了のために handoff に書く。控えが無いときは `orca search` で会話の内容から探し、hit の `resumeCommand` を使う。`orca search` は Agent Session History が有効 (`orca search --index-status --json` の `result.enabled` が `true`) なホストでだけ使え、`resumeCommand` はこのマシンのホストの hit にだけ付く。worktree を消した子は再開できない。
 
 ## 複数の子と異常時
 
