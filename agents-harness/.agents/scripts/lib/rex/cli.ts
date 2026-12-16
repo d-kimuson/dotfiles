@@ -12,6 +12,7 @@ import {
   listSessionBlocks,
   runRex,
   terminalProcess,
+  type RexBlockInfo,
 } from './rex.ts'
 import {
   launchArgv,
@@ -189,23 +190,28 @@ export interface BlockStates {
   present: Map<string, Set<string>>
 }
 
-function isMissingSessionError(err: unknown): boolean {
+export function isMissingSessionError(err: unknown): boolean {
   const message = err instanceof Error ? err.message : String(err)
-  return /session_not_found|session not found/i.test(message)
+  return /session_not_found|session not found|\bsession target\b.*\bnot found\b/i.test(message)
+}
+
+export function collectWantedBlocks(records: RexAgentRecord[]): Map<string, Set<string>> {
+  const wantedBySession = new Map<string, Set<string>>()
+  for (const record of records) {
+    if (!record.blockId || record.stoppedAt) continue
+    const wanted = wantedBySession.get(record.sessionId) ?? new Set<string>()
+    wanted.add(record.blockId)
+    wantedBySession.set(record.sessionId, wanted)
+  }
+  return wantedBySession
 }
 
 function fetchBlockStates(records: RexAgentRecord[]): BlockStates {
   const running = new Map<string, Set<string>>()
   const present = new Map<string, Set<string>>()
-  const wantedBySession = new Map<string, Set<string>>()
-  for (const record of records) {
-    if (!record.blockId) continue
-    const wanted = wantedBySession.get(record.sessionId) ?? new Set<string>()
-    wanted.add(record.blockId)
-    wantedBySession.set(record.sessionId, wanted)
-  }
+  const wantedBySession = collectWantedBlocks(records)
   for (const [sessionId, wanted] of wantedBySession) {
-    let blocks
+    let blocks: RexBlockInfo[]
     try {
       blocks = listSessionBlocks(sessionId)
     } catch (err) {
@@ -347,7 +353,7 @@ function liveSubagentBlockIds(
 
 async function waitForBlock(sessionId: string, blockId: string): Promise<boolean> {
   await sleep(LAUNCH_PROBE_MS)
-  let blocks
+  let blocks: RexBlockInfo[]
   try {
     blocks = listSessionBlocks(sessionId)
   } catch (err) {

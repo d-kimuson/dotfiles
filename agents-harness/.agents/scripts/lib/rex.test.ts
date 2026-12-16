@@ -4,7 +4,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseDurationMs, selectRecordsForList, type BlockStates } from './rex/cli.ts'
+import {
+  collectWantedBlocks,
+  isMissingSessionError,
+  parseDurationMs,
+  selectRecordsForList,
+  type BlockStates,
+} from './rex/cli.ts'
 import { findSubagentColumn, terminalLayout } from './rex/layout.ts'
 import { renderAgentLabel } from './rex/naming.ts'
 import { launchArgv, normalizeEffort, parseCandidate, resumeArgv } from './rex/runtime.ts'
@@ -211,6 +217,28 @@ describe('rex duration and state', () => {
     } finally {
       rmSync(root, { recursive: true, force: true })
     }
+  })
+
+  it('classifies missing Rex sessions and ignores stopped records when querying blocks', () => {
+    assert.equal(isMissingSessionError(new Error('Error: session target "session:abc" not found')), true)
+    assert.equal(isMissingSessionError(new Error('session not found')), true)
+    assert.equal(isMissingSessionError(new Error('session_not_found')), true)
+    assert.equal(isMissingSessionError(new Error('Error: connection refused')), false)
+    assert.equal(isMissingSessionError(new Error('Error: permission denied')), false)
+
+    const wanted = collectWantedBlocks([
+      makeRecord({ agentId: 'live', sessionId: 'session:a', blockId: 'block:1' }),
+      makeRecord({ agentId: 'same-session', sessionId: 'session:a', blockId: 'block:2' }),
+      makeRecord({
+        agentId: 'stopped',
+        sessionId: 'session:missing',
+        blockId: 'block:3',
+        stoppedAt: '2026-01-03T00:00:00.000Z',
+      }),
+      makeRecord({ agentId: 'no-block', sessionId: 'session:b', blockId: null }),
+    ])
+    assert.deepEqual([...wanted.keys()], ['session:a'])
+    assert.deepEqual([...(wanted.get('session:a') ?? [])], ['block:1', 'block:2'])
   })
 
   it('selects list records by repository, live status, and stopped flag', () => {
