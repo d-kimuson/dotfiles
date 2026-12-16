@@ -4,8 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseDurationMs } from './rex/cli.ts'
-import { selectRecordsForList, type BlockStates } from './rex/view.ts'
+import { parseDurationMs, selectRecordsForList, type BlockStates } from './rex/cli.ts'
 import { findSubagentColumn, terminalLayout } from './rex/layout.ts'
 import { renderAgentLabel } from './rex/naming.ts'
 import { launchArgv, normalizeEffort, parseCandidate, resumeArgv } from './rex/runtime.ts'
@@ -27,7 +26,6 @@ import {
   type CommandRunner,
 } from './rex/worktree.ts'
 import type { RexSessionInspect } from './rex/rex.ts'
-import { startRexWebServer } from './rex/web.ts'
 
 function makeRecord(overrides: Partial<RexAgentRecord>): RexAgentRecord {
   return {
@@ -261,39 +259,6 @@ describe('rex duration and state', () => {
       }).map((r) => r.agentId),
       ['live-1', 'live-2'],
     )
-  })
-})
-
-describe('rex web', () => {
-  it('serves the local dashboard and agent snapshot', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'ah-rex-web-'))
-    const stateRoot = join(root, 'state')
-    const server = await startRexWebServer({ port: 0, host: '127.0.0.1', stateRoot, repoRoot: '/repo-a' })
-    try {
-      saveAgentRecord(makeRecord({ agentId: 'rex-web-1111', label: 'Web 確認', blockId: null, repoRoot: '/repo-a' }), stateRoot)
-      saveAgentRecord(makeRecord({ agentId: 'rex-web-2222', label: '別 repo', blockId: null, repoRoot: '/repo-b' }), stateRoot)
-      const page = await fetch(server.url)
-      assert.equal(page.status, 200)
-      assert.match(await page.text(), /Rex Agents/)
-
-      const api = await fetch(`${server.url}/api/agents`)
-      assert.equal(api.status, 200)
-      const data = (await api.json()) as { agents: Array<{ agent_id: string; label: string }> }
-      assert.deepEqual(data.agents.map((agent) => agent.agent_id), ['rex-web-1111'])
-      assert.equal(data.agents[0]?.label, 'Web 確認')
-
-      const allSrv = await startRexWebServer({ port: 0, host: '127.0.0.1', stateRoot, allRepos: true })
-      try {
-        const allApi = await fetch(`${allSrv.url}/api/agents`)
-        const allData = (await allApi.json()) as { agents: Array<{ agent_id: string }> }
-        assert.equal(allData.agents.length, 2)
-      } finally {
-        await allSrv.close()
-      }
-    } finally {
-      await server.close()
-      rmSync(root, { recursive: true, force: true })
-    }
   })
 })
 

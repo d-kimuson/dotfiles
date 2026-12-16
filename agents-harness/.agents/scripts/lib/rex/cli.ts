@@ -18,6 +18,7 @@ import {
   normalizeEffort,
   parseCandidate,
   resumeArgv,
+  shellJoin,
   supportsSessionId,
   type ParsedCandidate,
   type RuntimeRecord,
@@ -43,14 +44,6 @@ import {
   validateWorktreeName,
   type WorktreeRecord,
 } from './worktree.ts'
-import {
-  decoratedRecord,
-  fetchBlockStates,
-  recordStatus,
-  selectRecordsForList,
-  type BlockStates,
-} from './view.ts'
-import { startRexWebServer } from './web.ts'
 
 const DEFAULT_WAIT_DURATION = '5m'
 const DEFAULT_COLUMN_RATIO = 30
@@ -71,8 +64,6 @@ const REX_USAGE = `Usage:
 
   ah rex report --subject <text> --body-file <file|-> [--to <recipient>] [--from <id>] [--json]
   ah rex inbox [--recipient <id>] [--wait [duration]] [--json]
-
-  ah rex web [--port <port>] [--host <host>] [--repo <path>] [--all] [--open]
 
 launch options:
   --role <role>          Role in models.json
@@ -193,6 +184,115 @@ function parseCandidates(role: string | undefined, model: string | undefined): P
   return candidates
 }
 
+export interface BlockStates {
+  running: Map<string, Set<string>>
+  present: Map<string, Set<string>>
+}
+
+function isMissingSessionError(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err)
+  return /session_not_found|session not found/i.test(message)
+}
+
+function fetchBlockStates(records: RexAgentRecord[]): BlockStates {
+  const running = new Map<string, Set<string>>()
+  const present = new Map<string, Set<string>>()
+  const wantedBySession = new Map<string, Set<string>>()
+  for (const record of records) {
+    if (!record.blockId) continue
+    const wanted = wantedBySession.get(record.sessionId) ?? new Set<string>()
+    wanted.add(record.blockId)
+    wantedBySession.set(record.sessionId, wanted)
+  }
+  for (const [sessionId, wanted] of wantedBySession) {
+    let blocks
+    try {
+      blocks = listSessionBlocks(sessionId)
+    } catch (err) {
+      if (isMissingSessionError(err)) {
+        running.set(sessionId, new Set())
+        present.set(sessionId, new Set())
+        continue
+      }
+      throw err
+    }
+    const runningIds = new Set<string>()
+    const presentIds = new Set<string>()
+    for (const block of blocks) {
+      if (!wanted.has(block.block_id)) continue
+      presentIds.add(block.block_id)
+      const process = terminalProcess(sessionId, block.block_id)
+      if (process !== null && process.last_exit === null) runningIds.add(block.block_id)
+    }
+    running.set(sessionId, runningIds)
+    present.set(sessionId, presentIds)
+  }
+  return { running, present }
+}
+
+function recordStatus(record: RexAgentRecord, states: BlockStates): string {
+  if (record.blockId && states.running.get(record.sessionId)?.has(record.blockId)) return 'running'
+  if (record.blockId && states.present.get(record.sessionId)?.has(record.blockId)) return 'exited'
+  if (record.stoppedAt) return 'stopped'
+  if (record.blockId) return 'closed'
+  return 'missing'
+}
+
+export function selectRecordsForList(
+  records: RexAgentRecord[],
+  states: BlockStates,
+  opts: { allRepos: boolean; includeStopped: boolean; repoFilter: string | null; sessionFallback: string | null },
+): RexAgentRecord[] {
+  return records.filter((record) => {
+    const status = recordStatus(record, states)
+    if (!opts.includeStopped && status !== 'running') return false
+    if (opts.allRepos) return true
+    if (opts.repoFilter) return record.repoRoot === opts.repoFilter
+    if (opts.sessionFallback) return record.sessionId === opts.sessionFallback
+    return true
+  })
+}
+
+function resumeCommandFor(record: RexAgentRecord): string | null {
+  if (!record.providerSessionId) return null
+  return shellJoin(
+    resumeArgv({
+      runtime: record.runtime,
+      model: record.model,
+      effort: record.effort,
+      providerSessionId: record.providerSessionId,
+    }),
+  )
+}
+
+function decoratedRecord(record: RexAgentRecord, states: BlockStates): Record<string, unknown> {
+  return {
+    agent_id: record.agentId,
+    kind: record.kind,
+    name: record.name,
+    label: record.label ?? record.name,
+    status: recordStatus(record, states),
+    role: record.role,
+    candidate: record.candidate,
+    runtime: record.runtime,
+    model: record.model,
+    effort: record.effort,
+    session_id: record.sessionId,
+    window_id: record.windowId,
+    block_id: record.blockId,
+    main_block_id: record.mainBlockId,
+    parent_id: record.parentId,
+    cwd: record.cwd,
+    repo_root: record.repoRoot,
+    worktree: record.worktree,
+    provider_session_id: record.providerSessionId,
+    resume_command: resumeCommandFor(record),
+    created_at: record.createdAt,
+    updated_at: record.updatedAt,
+    stopped_at: record.stoppedAt,
+  }
+}
+
 function printAgent(record: RexAgentRecord, states: BlockStates, asJson: boolean): void {
   const out = decoratedRecord(record, states)
   if (asJson) {
@@ -243,11 +343,6 @@ function liveSubagentBlockIds(
     )
     .map((record) => record.blockId)
     .filter((blockId): blockId is string => blockId !== null)
-}
-
-function isMissingSessionError(err: unknown): boolean {
-  const message = err instanceof Error ? err.message : String(err)
-  return /session_not_found|session not found/i.test(message)
 }
 
 async function waitForBlock(sessionId: string, blockId: string): Promise<boolean> {
@@ -802,43 +897,6 @@ async function cmdInbox(args: string[]): Promise<number> {
   return 0
 }
 
-async function cmdWeb(args: string[]): Promise<number> {
-  const { flags } = parseFlags(args, {
-    port: 'string',
-    host: 'string',
-    repo: 'string',
-    all: 'boolean',
-    open: 'boolean',
-  })
-  const host = flagString(flags, 'host') ?? '127.0.0.1'
-  if (host !== '127.0.0.1' && host !== 'localhost' && host !== '::1') {
-    throw new Error('ah rex web only listens on loopback hosts (127.0.0.1, localhost, ::1)')
-  }
-  const portRaw = flagString(flags, 'port')
-  const port = portRaw === undefined ? 8787 : Number(portRaw)
-  if (!Number.isInteger(port) || port < 0 || port > 65535) {
-    throw new Error('--port must be an integer between 0 and 65535')
-  }
-  const allRepos = flagBool(flags, 'all')
-  const repoArg = flagString(flags, 'repo')
-  const repoPath = repoArg ? resolvePath(repoArg) : process.cwd()
-  const repoRoot = allRepos ? null : resolveRepoRoot(repoPath)
-  if (!allRepos && repoArg && !repoRoot) throw new Error(`Not a git repository: ${repoPath}`)
-  const web = await startRexWebServer({ host, port, repoRoot, allRepos })
-  console.log(`Rex agents: ${web.url}`)
-  if (flagBool(flags, 'open')) {
-    const res = runRex(['open', web.url])
-    if (res.status !== 0) console.error((res.stderr || res.stdout).trim() || 'rex open failed')
-  }
-  await new Promise<void>((resolve) => {
-    const stop = () => resolve()
-    process.once('SIGINT', stop)
-    process.once('SIGTERM', stop)
-  })
-  await web.close()
-  return 0
-}
-
 export async function runRexCli(args: string[]): Promise<number> {
   const [sub, ...rest] = args
   if (!sub || sub === '-h' || sub === '--help' || rest.some((arg) => arg === '-h' || arg === '--help')) {
@@ -867,8 +925,6 @@ export async function runRexCli(args: string[]): Promise<number> {
       return cmdReport(rest)
     case 'inbox':
       return await cmdInbox(rest)
-    case 'web':
-      return await cmdWeb(rest)
     default:
       console.error(REX_USAGE)
       return 1

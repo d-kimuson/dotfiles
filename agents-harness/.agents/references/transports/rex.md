@@ -30,7 +30,6 @@ ah rex list [--all] [--json]        # 既定は current repo の running のみ�
 ah rex show <agent-id> [--json]
 ah rex read <agent-id> [--lines <n>] [--format text|html|vt] [--json]
 ah rex wait <agent-id> [--for <duration>] [--json]   # 既定 5m
-ah rex web [--port <port>] [--repo <path>] [--all] [--open]   # ローカル Web UI (127.0.0.1)
 ```
 
 ## 完了報告
