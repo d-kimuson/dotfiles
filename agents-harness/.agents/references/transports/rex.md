@@ -16,7 +16,7 @@ ah rex launch independent --role <role> --name <task> --brief <file> [--repo <pa
 ```
 
 - モデルは `ah models <role>` の候補順にフォールバックする。`--model <runtime:model:effort>` で候補を固定する
-- IndependentAgent の worktree 既定値は `$repo/.worktrees/<name>`、branch は `ah/<name>`、base は remote を fetch した `origin/main`（無ければ remote の default branch、remote が無ければ `HEAD`）。`--worktree` の相対パスは repo root 基準
+- IndependentAgent の worktree 既定値は `$repo/.worktrees/<name>`、branch は `ah/<name>`、base は remote を fetch した `origin/main`（無ければ remote の default branch、remote が無ければ local `main`、無ければ `HEAD`）。`--worktree` の相対パスは repo root 基準
 - 起動失敗時は作成した worktree と branch をロールバックする
 
 ## 記録・監視

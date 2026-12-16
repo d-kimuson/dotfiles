@@ -287,7 +287,7 @@ describe('rex worktree and layout', () => {
       const worktree = prepareWorktree({ repoRoot: repo, name: 'task-1', runner: gitRunner })
       assert.equal(worktree.path, join(repo, '.worktrees', 'task-1'))
       assert.equal(worktree.branch, 'ah/task-1')
-      assert.equal(worktree.base, 'HEAD')
+      assert.equal(worktree.base, 'main')
       assert.equal(realpathSync(resolveRepoRoot(worktree.path, gitRunner) ?? ''), realpathSync(repo))
       assert.ok(existsSync(join(worktree.path, 'README.md')))
       assert.match(readFileSync(join(repo, '.git', 'info', 'exclude'), 'utf8'), /\/\.worktrees\//)

@@ -118,10 +118,9 @@ function resolveBase(repoRoot: string, runner: CommandRunner): string {
     .filter(Boolean)
   const remote = remotes.includes('origin') ? 'origin' : remotes[0]
   if (!remote) {
-    if (!verifyCommit(repoRoot, 'HEAD', runner)) {
-      throw new Error('Cannot resolve HEAD for worktree base; the repository has no commits')
-    }
-    return 'HEAD'
+    if (verifyCommit(repoRoot, 'main', runner)) return 'main'
+    if (verifyCommit(repoRoot, 'HEAD', runner)) return 'HEAD'
+    throw new Error('Cannot resolve worktree base: main and HEAD are unavailable')
   }
   const fetch = git(repoRoot, ['fetch', remote], runner)
   if (fetch.status !== 0) throw new Error(failureMessage(`git fetch ${remote} failed`, fetch))
