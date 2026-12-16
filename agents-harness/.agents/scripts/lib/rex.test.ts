@@ -272,7 +272,7 @@ describe('rex naming', () => {
       repo: 'chezmoi',
       branch: 'ah/feature-auth',
     }
-    assert.equal(renderAgentLabel(undefined, vars), 'feature-auth:認証機能の実装')
+    assert.equal(renderAgentLabel(undefined, vars), '認証機能の実装')
     assert.equal(renderAgentLabel(undefined, { ...vars, label: 'feature-auth' }), 'feature-auth')
     assert.equal(renderAgentLabel('{repo}/{branch}:{label}', vars), 'chezmoi/ah/feature-auth:認証機能の実装')
     assert.throws(() => renderAgentLabel('{unknown}', vars), /Unknown label template placeholder/)

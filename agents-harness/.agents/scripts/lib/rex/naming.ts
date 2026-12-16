@@ -17,7 +17,7 @@ const PLACEHOLDERS = new Set(Object.keys({
 }))
 
 export function renderAgentLabel(template: string | undefined, vars: AgentLabelVars): string {
-  if (!template) return vars.worktree === vars.label ? vars.label : `${vars.worktree}:${vars.label}`
+  if (!template) return vars.label
   return template.replace(/\{([^{}]+)\}/g, (_match, key: string) => {
     if (!PLACEHOLDERS.has(key)) throw new Error(`Unknown label template placeholder: {${key}}`)
     return vars[key as keyof AgentLabelVars]
