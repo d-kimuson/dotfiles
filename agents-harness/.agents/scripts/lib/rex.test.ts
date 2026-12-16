@@ -6,6 +6,7 @@ import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { parseDurationMs, selectRecordsForList, type BlockStates } from './rex/cli.ts'
 import { findSubagentColumn, terminalLayout } from './rex/layout.ts'
+import { renderAgentLabel } from './rex/naming.ts'
 import { launchArgv, normalizeEffort, parseCandidate, resumeArgv } from './rex/runtime.ts'
 import {
   deleteAgentRecord,
@@ -18,6 +19,7 @@ import {
   type RexAgentRecord,
 } from './rex/state.ts'
 import {
+  currentWorktreeContext,
   prepareWorktree,
   removeWorktree,
   resolveRepoRoot,
@@ -260,6 +262,23 @@ describe('rex duration and state', () => {
   })
 })
 
+describe('rex naming', () => {
+  it('renders default and custom agent labels', () => {
+    const vars = {
+      worktree: 'feature-auth',
+      label: '認証機能の実装',
+      name: 'feature-auth',
+      role: 'worker',
+      repo: 'chezmoi',
+      branch: 'ah/feature-auth',
+    }
+    assert.equal(renderAgentLabel(undefined, vars), 'feature-auth:認証機能の実装')
+    assert.equal(renderAgentLabel(undefined, { ...vars, label: 'feature-auth' }), 'feature-auth')
+    assert.equal(renderAgentLabel('{repo}/{branch}:{label}', vars), 'chezmoi/ah/feature-auth:認証機能の実装')
+    assert.throws(() => renderAgentLabel('{unknown}', vars), /Unknown label template placeholder/)
+  })
+})
+
 describe('rex worktree and layout', () => {
   it('creates a default worktree under $repo/.worktrees and ignores it', () => {
     const root = mkdtempSync(join(tmpdir(), 'ah-rex-worktree-'))
@@ -288,6 +307,8 @@ describe('rex worktree and layout', () => {
       assert.equal(worktree.path, join(repo, '.worktrees', 'task-1'))
       assert.equal(worktree.branch, 'ah/task-1')
       assert.equal(worktree.base, 'main')
+      assert.equal(currentWorktreeContext(repo, gitRunner)?.worktreeName, 'main')
+      assert.equal(currentWorktreeContext(worktree.path, gitRunner)?.worktreeName, 'task-1')
       assert.equal(realpathSync(resolveRepoRoot(worktree.path, gitRunner) ?? ''), realpathSync(repo))
       assert.ok(existsSync(join(worktree.path, 'README.md')))
       assert.match(readFileSync(join(repo, '.git', 'info', 'exclude'), 'utf8'), /\/\.worktrees\//)

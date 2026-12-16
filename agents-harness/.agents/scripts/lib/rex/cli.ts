@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
-import { resolve as resolvePath } from 'node:path'
+import { basename, resolve as resolvePath } from 'node:path'
 import { loadModelsConfig, lookupRole } from '../models.ts'
 import { currentSession } from '../session.ts'
 import { addSubagentBlock, createIndependentWindow } from './layout.ts'
+import { renderAgentLabel } from './naming.ts'
 import {
   captureBlock,
   closeBlock,
@@ -35,6 +36,7 @@ import {
   type RexAgentRecord,
 } from './state.ts'
 import {
+  currentWorktreeContext,
   prepareWorktree,
   removeWorktree,
   resolveRepoRoot,
@@ -66,7 +68,9 @@ const REX_USAGE = `Usage:
 launch options:
   --role <role>          Role in models.json
   --model <candidate>    Explicit runtime:model:effort candidate
-  --name <task>          Task name ([A-Za-z0-9._-])
+  --name <task>          Task slug ([A-Za-z0-9._-])
+  --label <text>         Task label (defaults to --name)
+  --label-template <t>   Placeholders: {worktree} {label} {name} {role} {repo} {branch}
   --brief <file|->       Brief file or stdin
   --session <selector>   Defaults to the current Rex session
   --json
@@ -266,6 +270,7 @@ function decoratedRecord(record: RexAgentRecord, states: BlockStates): Record<st
     agent_id: record.agentId,
     kind: record.kind,
     name: record.name,
+    label: record.label ?? record.name,
     status: recordStatus(record, states),
     role: record.role,
     candidate: record.candidate,
@@ -298,6 +303,7 @@ function printAgent(record: RexAgentRecord, states: BlockStates, asJson: boolean
   console.log(`agent_id: ${record.agentId}`)
   console.log(`kind: ${record.kind}`)
   console.log(`name: ${record.name}`)
+  console.log(`label: ${record.label ?? record.name}`)
   console.log(`status: ${String(out.status)}`)
   console.log(`role: ${record.role}`)
   console.log(`model: ${record.candidate}`)
@@ -362,6 +368,8 @@ async function cmdLaunch(args: string[]): Promise<number> {
     role: 'string',
     model: 'string',
     name: 'string',
+    label: 'string',
+    'label-template': 'string',
     brief: 'string',
     session: 'string',
     'main-block': 'string',
@@ -388,8 +396,10 @@ async function cmdLaunch(args: string[]): Promise<number> {
   const model = flagString(flags, 'model')
   const name = flagString(flags, 'name')
   const briefFile = flagString(flags, 'brief')
+  const labelTemplate = flagString(flags, 'label-template')
   if (!name) throw new Error('Pass --name <task>')
   validateWorktreeName(name)
+  const taskLabel = flagString(flags, 'label') ?? name
   if (!briefFile) throw new Error('Pass --brief <file|->')
   const roleLabel = role ?? 'custom'
   const candidates = parseCandidates(role, model)
@@ -442,6 +452,27 @@ async function cmdLaunch(args: string[]): Promise<number> {
   }
 
   try {
+    let displayLabel: string
+    if (kind === 'subagent') {
+      const worktree = currentWorktreeContext(cwd)
+      displayLabel = renderAgentLabel(labelTemplate, {
+        worktree: worktree?.worktreeName ?? basename(repoRoot ?? cwd),
+        label: taskLabel,
+        name,
+        role: roleLabel,
+        repo: repoRoot ? basename(repoRoot) : basename(cwd),
+        branch: worktree?.branch ?? 'HEAD',
+      })
+    } else {
+      displayLabel = renderAgentLabel(labelTemplate, {
+        worktree: worktree ? basename(worktree.path) : name,
+        label: taskLabel,
+        name,
+        role: roleLabel,
+        repo: repoRoot ? basename(repoRoot) : name,
+        branch: worktree?.branch ?? 'HEAD',
+      })
+    }
     return await withStateLock(`launch:${sessionId}`, async () => {
       const agentId = generateAgentId(name)
       const errors: string[] = []
@@ -465,7 +496,7 @@ async function cmdLaunch(args: string[]): Promise<number> {
               mainBlockId,
               command: argv,
               cwd,
-              label: name,
+              label: displayLabel,
               env: childEnv,
               subagentBlockIds,
               columnRatioPercent: columnRatioPercent ?? DEFAULT_COLUMN_RATIO,
@@ -474,6 +505,7 @@ async function cmdLaunch(args: string[]): Promise<number> {
             created = createIndependentWindow({
               sessionId,
               name,
+              label: displayLabel,
               command: argv,
               cwd,
               env: childEnv,
@@ -493,6 +525,7 @@ async function cmdLaunch(args: string[]): Promise<number> {
             agentId,
             kind,
             name,
+            label: displayLabel,
             role: roleLabel,
             candidate: candidate.spec,
             runtime: candidate.runtime,
@@ -721,6 +754,7 @@ async function cmdResume(args: string[]): Promise<number> {
       closeBlock(record.sessionId, record.blockId)
     }
     let created: { blockId: string; windowId: string }
+    const resumeLabel = record.label ?? record.name
     if (record.kind === 'subagent') {
       if (!record.mainBlockId) throw new Error(`SubAgent "${record.agentId}" has no mainBlockId`)
       const mainBlockId = resolveMainBlockId(record.sessionId, record.mainBlockId)
@@ -732,7 +766,7 @@ async function cmdResume(args: string[]): Promise<number> {
         mainBlockId,
         command: argv,
         cwd: record.cwd,
-        label: record.name,
+        label: resumeLabel,
         env: environment,
         subagentBlockIds,
         columnRatioPercent: record.columnRatioPercent ?? DEFAULT_COLUMN_RATIO,
@@ -744,6 +778,7 @@ async function cmdResume(args: string[]): Promise<number> {
       created = createIndependentWindow({
         sessionId: record.sessionId,
         name: record.name,
+        label: resumeLabel,
         command: argv,
         cwd: record.worktree?.path ?? record.cwd,
         env: environment,

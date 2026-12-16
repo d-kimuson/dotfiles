@@ -11,6 +11,7 @@ export interface RexAgentRecord {
   agentId: string
   kind: AgentKind
   name: string
+  label?: string
   role: string
   candidate: string
   runtime: Runtime
@@ -160,6 +161,7 @@ function parseAgentRecord(value: unknown, context: string): RexAgentRecord {
     agentId: stringOf(rec.agentId, `${context}.agentId`),
     kind,
     name: stringOf(rec.name, `${context}.name`),
+    ...(rec.label === undefined ? {} : { label: stringOf(rec.label, `${context}.label`) }),
     role: stringOf(rec.role, `${context}.role`),
     candidate: stringOf(rec.candidate, `${context}.candidate`),
     runtime,
@@ -209,7 +211,10 @@ export function findAgentRecord(selector: string, rootDir = getRexStateDir()): R
   const direct = loadAgentRecord(selector, rootDir)
   if (direct) return direct
   const matches = listAgentRecords(rootDir).filter(
-    (record) => record.name === selector || record.agentId.endsWith(`-${selector}`),
+    (record) =>
+      record.name === selector ||
+      record.label === selector ||
+      record.agentId.endsWith(`-${selector}`),
   )
   if (matches.length === 1) return matches[0] ?? null
   if (matches.length > 1) {

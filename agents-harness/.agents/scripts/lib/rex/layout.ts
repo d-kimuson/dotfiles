@@ -142,20 +142,22 @@ export function addSubagentBlock(opts: AddSubagentOptions): { blockId: string; w
 export interface CreateIndependentWindowOptions {
   sessionId: string
   name: string
+  label?: string
   command: string[]
   cwd: string
   env: Record<string, string>
 }
 
 export function createIndependentWindow(opts: CreateIndependentWindowOptions): { blockId: string; windowId: string } {
+  const label = opts.label ?? opts.name
   const result = newWindow(
     {
-      window_label: opts.name,
+      window_label: label,
       focus: false,
       layout: terminalLayout({
         command: opts.command,
         cwd: opts.cwd,
-        label: opts.name,
+        label,
         env: opts.env,
       }),
     },

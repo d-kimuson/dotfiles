@@ -11,11 +11,13 @@ SubAgent / IndependentAgent は `ah rex` で起動する。runtime ごとの CLI
 ## 起動
 
 ```bash
-ah rex launch subagent --role <role> --name <task> --brief <file> [--main-block <block>] [--column-ratio <percent>] --json
-ah rex launch independent --role <role> --name <task> --brief <file> [--repo <path>] [--base <ref>] [--branch <branch>] [--worktree <path>] --json
+ah rex launch subagent --role <role> --name <task> --brief <file> [--label <text>] [--label-template <template>] [--main-block <block>] [--column-ratio <percent>] --json
+ah rex launch independent --role <role> --name <task> --brief <file> [--label <text>] [--label-template <template>] [--repo <path>] [--base <ref>] [--branch <branch>] [--worktree <path>] --json
 ```
 
 - モデルは `ah models <role>` の候補順にフォールバックする。`--model <runtime:model:effort>` で候補を固定する
+- ラベルは既定で `<worktree>:<label>`（同じなら `<label>`）。`--label` の既定は `--name`、SubAgent の worktree 名は現在の worktree（main worktree は branch、linked worktree はディレクトリ名）、IndependentAgent は worktree ディレクトリ名
+- `--label-template` は `{worktree}` `{label}` `{name}` `{role}` `{repo}` `{branch}` を展開する
 - IndependentAgent の worktree 既定値は `$repo/.worktrees/<name>`、branch は `ah/<name>`、base は remote を fetch した `origin/main`（無ければ remote の default branch、remote が無ければ local `main`、無ければ `HEAD`）。`--worktree` の相対パスは repo root 基準
 - 起動失敗時は作成した worktree と branch をロールバックする
 

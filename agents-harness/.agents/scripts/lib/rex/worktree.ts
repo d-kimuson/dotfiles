@@ -57,6 +57,29 @@ export function validateWorktreeName(name: string): void {
   }
 }
 
+export interface CurrentWorktreeContext {
+  repoRoot: string
+  top: string
+  branch: string
+  worktreeName: string
+}
+
+export function currentWorktreeContext(
+  cwd: string,
+  runner: CommandRunner = defaultCommandRunner(),
+): CurrentWorktreeContext | null {
+  const topRes = runner(cwd, 'git', ['rev-parse', '--show-toplevel'])
+  if (topRes.status !== 0) return null
+  const topRaw = topRes.stdout.trim()
+  if (!topRaw) return null
+  const top = resolvePath(topRaw)
+  const repoRoot = resolveRepoRoot(cwd, runner) ?? top
+  const branchRes = runner(cwd, 'git', ['rev-parse', '--abbrev-ref', 'HEAD'])
+  const branch = branchRes.status === 0 ? branchRes.stdout.trim() : ''
+  const worktreeName = top !== repoRoot ? basename(top) : branch && branch !== 'HEAD' ? branch : 'main'
+  return { repoRoot, top, branch: branch || 'HEAD', worktreeName }
+}
+
 export function resolveRepoRoot(cwd: string, runner: CommandRunner = defaultCommandRunner()): string | null {
   const res = runner(cwd, 'git', ['rev-parse', '--show-toplevel'])
   if (res.status !== 0) return null
