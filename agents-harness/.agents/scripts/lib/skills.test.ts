@@ -7,7 +7,9 @@ import {
   listModelInvocableSkills,
   listSkillGroups,
   listSkills,
+  loadSkillOverrides,
   parseSkillFrontmatter,
+  parseSkillOverrides,
   resolveSkill,
   searchSkills,
 } from './skills.ts'
@@ -99,6 +101,86 @@ Deploy workers with wrangler`,
       assert.deepEqual(
         found.map((s) => s.id),
         ['cloudflare/wrangler'],
+      )
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('validates skill overrides and applies model-invocable overrides over frontmatter', () => {
+    assert.deepEqual(parseSkillOverrides({}, 'test.json'), {})
+    assert.deepEqual(
+      parseSkillOverrides(
+        {
+          'external/alpha': { 'model-invocable': true },
+          'external/beta': {},
+        },
+        'test.json',
+      ),
+      {
+        'external/alpha': { modelInvocable: true },
+        'external/beta': {},
+      },
+    )
+    assert.throws(() => parseSkillOverrides([], 'test.json'), /expected an object/)
+    assert.throws(() => parseSkillOverrides({ '': {} }, 'test.json'), /empty skill id/)
+    assert.throws(() => parseSkillOverrides({ 'a/b': true }, 'test.json'), /must be an object/)
+    assert.throws(
+      () => parseSkillOverrides({ 'a/b': { command: true } }, 'test.json'),
+      /unknown key\(s\) command/,
+    )
+    assert.throws(
+      () => parseSkillOverrides({ 'a/b': { 'model-invocable': 'yes' } }, 'test.json'),
+      /must be a boolean/,
+    )
+
+    const root = mkdtempSync(join(tmpdir(), 'ah-skill-overrides-test-'))
+    try {
+      createSkill(
+        root,
+        'external/acme',
+        'alpha',
+        `---
+name: alpha
+description: Alpha skill
+---
+body`,
+      )
+      createSkill(
+        root,
+        'poteto-mode',
+        'poteto-mode',
+        `---
+name: poteto-mode
+description: Poteto skill
+model-invocable: true
+---
+body`,
+      )
+      const overridesPath = join(root, 'skill-overrides.json')
+      writeFileSync(
+        overridesPath,
+        JSON.stringify({
+          'acme/alpha': { 'model-invocable': true },
+          'poteto-mode/poteto-mode': { 'model-invocable': false },
+        }),
+        'utf8',
+      )
+
+      assert.deepEqual(loadSkillOverrides(overridesPath), {
+        'acme/alpha': { modelInvocable: true },
+        'poteto-mode/poteto-mode': { modelInvocable: false },
+      })
+      assert.deepEqual(loadSkillOverrides(join(root, 'missing.json')), {})
+
+      assert.deepEqual(
+        listModelInvocableSkills({ skillsDir: root }).map((s) => s.id),
+        ['poteto-mode/poteto-mode'],
+      )
+      const invocable = listModelInvocableSkills({ skillsDir: root, overridesPath })
+      assert.deepEqual(
+        invocable.map((s) => s.id),
+        ['acme/alpha'],
       )
     } finally {
       rmSync(root, { recursive: true, force: true })

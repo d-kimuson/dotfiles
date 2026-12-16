@@ -18,7 +18,7 @@ import {
 import { openBoardDb } from './poteto-mode/db.ts'
 import { validatePlaybooks } from './poteto-mode/validate.ts'
 import { findLockDrift } from './external-skills.ts'
-import { listModelInvocableSkills, listSkills } from './skills.ts'
+import { listSkills, loadSkillOverrides, type SkillMeta, type SkillOverrides } from './skills.ts'
 
 export interface DoctorCheck {
   name: string
@@ -47,14 +47,59 @@ export function runDoctor(): DoctorCheck[] {
     detail: SHARED_REFERENCES_DIR,
   })
 
-  const skills = listSkills()
-  const invocableSkills = listModelInvocableSkills()
+  let overrides: SkillOverrides = {}
+  let overridesError: string | null = null
+  try {
+    overrides = loadSkillOverrides()
+  } catch (err) {
+    overridesError = err instanceof Error ? err.message : String(err)
+  }
+
+  let skills: SkillMeta[] = []
+  let skillsError: string | null = null
+  try {
+    skills = listSkills({ overrides })
+  } catch (err) {
+    skillsError = err instanceof Error ? err.message : String(err)
+  }
+  const invocableSkills = skills.filter((s) => s.modelInvocable)
   const commandSkills = skills.filter((s) => s.command !== null)
+  let skillsStatus: 'ok' | 'warn' | 'fail'
+  if (skillsError) skillsStatus = 'fail'
+  else if (skills.length > 0) skillsStatus = 'ok'
+  else skillsStatus = 'warn'
   checks.push({
     name: 'skills',
-    status: skills.length > 0 ? 'ok' : 'warn',
-    detail: `${skills.length} skill(s) discovered (${invocableSkills.length} model-invocable, ${commandSkills.length} command)`,
+    status: skillsStatus,
+    detail:
+      skillsError ??
+      `${skills.length} skill(s) discovered (${invocableSkills.length} model-invocable, ${commandSkills.length} command)`,
   })
+
+  if (overridesError) {
+    checks.push({
+      name: 'skill-overrides',
+      status: 'fail',
+      detail: overridesError,
+    })
+  } else {
+    const ids = Object.keys(overrides)
+    const known = new Set(skills.map((s) => s.id))
+    const unknown = ids.filter((id) => !known.has(id))
+    let detail: string
+    if (unknown.length > 0) {
+      detail = `${ids.length} override(s); unknown skill id(s): ${unknown.join(', ')}`
+    } else if (ids.length === 0) {
+      detail = 'No overrides'
+    } else {
+      detail = `${ids.length} override(s) applied`
+    }
+    checks.push({
+      name: 'skill-overrides',
+      status: unknown.length > 0 ? 'warn' : 'ok',
+      detail,
+    })
+  }
 
   try {
     const drift = findLockDrift()
@@ -99,13 +144,7 @@ export function runDoctor(): DoctorCheck[] {
   }
 
   const existingConfigPath = resolveExistingModelsConfigPath()
-  if (!existingConfigPath) {
-    checks.push({
-      name: 'models-config',
-      status: 'warn',
-      detail: `Not found at ${getModelsConfigPath()}. Run \`ah poteto-mode use-playbook configure-poteto-mode\`.`,
-    })
-  } else {
+  if (existingConfigPath) {
     try {
       const cfg = loadModelsConfig()
       if (!cfg || !cfg.roles || typeof cfg.roles !== 'object') {
@@ -154,6 +193,12 @@ export function runDoctor(): DoctorCheck[] {
         detail: `JSON parse error: ${err instanceof Error ? err.message : String(err)}`,
       })
     }
+  } else {
+    checks.push({
+      name: 'models-config',
+      status: 'warn',
+      detail: `Not found at ${getModelsConfigPath()}. Run \`ah poteto-mode use-playbook configure-poteto-mode\`.`,
+    })
   }
 
   const detected = detectAvailableClis()
@@ -165,14 +210,26 @@ export function runDoctor(): DoctorCheck[] {
     detail: detected.length > 0 ? detected.join(', ') : 'None of known CLIs found in PATH',
   })
 
-  const issues = validatePlaybooks()
-  const errors = issues.filter((i) => i.level === 'error')
-  const warnings = issues.filter((i) => i.level === 'warning')
-  checks.push({
-    name: 'playbooks-validate',
-    status: errors.length > 0 ? 'fail' : warnings.length > 0 ? 'warn' : 'ok',
-    detail: `${errors.length} error(s), ${warnings.length} warning(s)`,
-  })
+  try {
+    const issues = validatePlaybooks()
+    const errors = issues.filter((i) => i.level === 'error')
+    const warnings = issues.filter((i) => i.level === 'warning')
+    let playbooksStatus: 'ok' | 'warn' | 'fail'
+    if (errors.length > 0) playbooksStatus = 'fail'
+    else if (warnings.length > 0) playbooksStatus = 'warn'
+    else playbooksStatus = 'ok'
+    checks.push({
+      name: 'playbooks-validate',
+      status: playbooksStatus,
+      detail: `${errors.length} error(s), ${warnings.length} warning(s)`,
+    })
+  } catch (err) {
+    checks.push({
+      name: 'playbooks-validate',
+      status: 'fail',
+      detail: err instanceof Error ? err.message : String(err),
+    })
+  }
 
   return checks
 }

@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { SKILLS_DIR } from './paths.ts'
+import { SKILL_OVERRIDES_PATH, SKILLS_DIR } from './paths.ts'
 import { parseYaml } from './yaml.ts'
 
 export interface SkillMeta {
@@ -28,12 +28,12 @@ export function parseSkillFrontmatter(content: string): ParsedFrontmatter {
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
       const rec = parsed as Record<string, unknown>
       const rawCommand = rec.command
-      const command =
-        typeof rawCommand === 'boolean'
-          ? rawCommand
-          : typeof rawCommand === 'string' && rawCommand.trim().length > 0
-            ? rawCommand.trim()
-            : undefined
+      let command: boolean | string | undefined
+      if (typeof rawCommand === 'boolean') {
+        command = rawCommand
+      } else if (typeof rawCommand === 'string' && rawCommand.trim().length > 0) {
+        command = rawCommand.trim()
+      }
       return {
         name: typeof rec.name === 'string' && rec.name.trim() ? rec.name.trim() : undefined,
         description: typeof rec.description === 'string' ? rec.description.trim() : undefined,
@@ -47,9 +47,68 @@ export function parseSkillFrontmatter(content: string): ParsedFrontmatter {
   return {}
 }
 
+export interface SkillOverride {
+  readonly modelInvocable?: boolean
+}
+
+export type SkillOverrides = Readonly<Record<string, SkillOverride>>
+
+const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+export function parseSkillOverrides(raw: unknown, source: string): SkillOverrides {
+  if (!isPlainRecord(raw)) {
+    throw new Error(`Invalid skill overrides in ${source}: expected an object keyed by skill id`)
+  }
+  const overrides: Record<string, SkillOverride> = {}
+  for (const [id, value] of Object.entries(raw)) {
+    if (!id.trim()) {
+      throw new Error(`Invalid skill overrides in ${source}: empty skill id`)
+    }
+    if (!isPlainRecord(value)) {
+      throw new Error(`Invalid skill overrides in ${source}: "${id}" must be an object`)
+    }
+    const unknownKeys = Object.keys(value).filter((key) => key !== 'model-invocable')
+    if (unknownKeys.length > 0) {
+      throw new Error(
+        `Invalid skill overrides in ${source}: "${id}" has unknown key(s) ${unknownKeys.join(', ')}`,
+      )
+    }
+    const modelInvocable = value['model-invocable']
+    if (modelInvocable !== undefined && typeof modelInvocable !== 'boolean') {
+      throw new Error(
+        `Invalid skill overrides in ${source}: "${id}".model-invocable must be a boolean`,
+      )
+    }
+    overrides[id.trim()] = modelInvocable === undefined ? {} : { modelInvocable }
+  }
+  return overrides
+}
+
+export function loadSkillOverrides(path: string = SKILL_OVERRIDES_PATH): SkillOverrides {
+  let text: string
+  try {
+    text = readFileSync(path, 'utf8')
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === 'ENOENT') return {}
+    throw new Error(`Failed to read skill overrides ${path}: ${err instanceof Error ? err.message : String(err)}`)
+  }
+  let raw: unknown
+  try {
+    raw = JSON.parse(text)
+  } catch (err) {
+    throw new Error(
+      `Invalid JSON in skill overrides ${path}: ${err instanceof Error ? err.message : String(err)}`,
+    )
+  }
+  return parseSkillOverrides(raw, path)
+}
+
 export interface ListSkillsOptions {
   skillsDir?: string
   group?: string
+  overridesPath?: string
+  overrides?: SkillOverrides
 }
 
 export const EXTERNAL_GROUP_DIR = 'external'
@@ -79,7 +138,7 @@ const listGroupDirs = (root: string): GroupDir[] => {
 export function listSkills(opts: ListSkillsOptions = {}): SkillMeta[] {
   const root = opts.skillsDir ?? SKILLS_DIR
   if (!existsSync(root)) return []
-
+  const overrides = opts.overrides ?? {}
   const results: SkillMeta[] = []
   for (const { group, dir: groupDir } of listGroupDirs(root)) {
     if (opts.group && group !== opts.group) continue
@@ -94,15 +153,18 @@ export function listSkills(opts: ListSkillsOptions = {}): SkillMeta[] {
       const raw = readFileSync(skillFile, 'utf8')
       const fm = parseSkillFrontmatter(raw)
       const name = fm.name || skillEntry.name
-      const command =
-        fm.command === true ? name : typeof fm.command === 'string' ? fm.command : null
+      const id = `${group}/${name}`
+      let command: string | null = null
+      if (fm.command === true) command = name
+      else if (typeof fm.command === 'string') command = fm.command
+      const override = overrides[id]
 
       results.push({
         name,
         group,
-        id: `${group}/${name}`,
+        id,
         description: fm.description || '',
-        modelInvocable: fm.modelInvocable === true,
+        modelInvocable: override?.modelInvocable ?? fm.modelInvocable === true,
         command,
         filePath: skillFile,
       })
@@ -112,8 +174,16 @@ export function listSkills(opts: ListSkillsOptions = {}): SkillMeta[] {
   return results.sort((a, b) => a.id.localeCompare(b.id))
 }
 
+function resolveModelInvocableOverrides(opts: ListSkillsOptions): SkillOverrides {
+  if (opts.overrides) return opts.overrides
+  if (opts.overridesPath !== undefined) return loadSkillOverrides(opts.overridesPath)
+  if (opts.skillsDir) return {}
+  return loadSkillOverrides()
+}
+
 export function listModelInvocableSkills(opts: ListSkillsOptions = {}): SkillMeta[] {
-  return listSkills(opts).filter((s) => s.modelInvocable)
+  const overrides = resolveModelInvocableOverrides(opts)
+  return listSkills({ ...opts, overrides }).filter((s) => s.modelInvocable)
 }
 
 export interface SkillGroupSummary {

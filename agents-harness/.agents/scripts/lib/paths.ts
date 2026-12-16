@@ -9,6 +9,7 @@ export const AGENTS_DIR = resolve(__dirname, '..', '..')
 export const HARNESS_ROOT = resolve(AGENTS_DIR, '..')
 export const HARNESS_CONFIG_DIR = join(AGENTS_DIR, 'config')
 export const TRACKED_MODELS_CONFIG_PATH = join(HARNESS_CONFIG_DIR, 'models.json')
+export const SKILL_OVERRIDES_PATH = join(HARNESS_CONFIG_DIR, 'skill-overrides.json')
 export const SKILLS_DIR = join(HARNESS_ROOT, 'skills')
 export const SHARED_REFERENCES_DIR = join(AGENTS_DIR, 'references')
 
