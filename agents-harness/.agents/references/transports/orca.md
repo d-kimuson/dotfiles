@@ -2,23 +2,29 @@
 
 SubAgent（同一ワークスペース）と IndependentAgent（worktree 分離）は `orca` CLI で起動し、完了報告は orca のメールで受け取る。
 
+runtime ごとの CLI 起動・effort 変換・onboarding/trust の扱い・resume command は次の reference に従う。
+
+- [Claude Code](references/claude-code.md)
+- [pi](references/pi.md)
+- [Command Code](references/command-code.md)
+- [Antigravity](references/antigravity.md)
+- [Codex](references/codex.md)
+
 ## モデルの指定
 
 `ah models <role>`（パネルは `ah models --panel <name>`）の候補 `runtime:model:effort` を、上から順に `--agent <agent-id> --model <model> --effort <effort>` へ変換して起動する。起動に失敗したら次の候補へフォールバックする。
 
 候補は runtime・model・effort の組である。model が `:` を含むとき (例: `command-code:meta/muse-ember-1.1:free:high`) は、最初の `:` より前を runtime、最後の `:` より後を effort、その間を model (`meta/muse-ember-1.1:free`) とする。model だけを取り出して別の runtime で動かさない (例: Claude Code 組み込みの Agent ツールに `gemini-4-neon` を指定しない)。
 
-| runtime | `--agent` | `--model` の形式 |
-| --- | --- | --- |
-| `claude-code` | `claude` | モデル ID (例: `claude-opus-5-5`) |
-| `codex` | `codex` | モデル ID |
-| `pi` | `pi` | `provider/id` (例: `opencode-go/deepseek-v4.1-flash`) |
-| `antigravity` | `antigravity` | モデル ID |
-| `command-code` | (下記の別手順) | モデル ID (例: `deepseek/deepseek-v4.1-flash-fast`) |
+| runtime | `--agent` |
+| --- | --- |
+| `claude-code` | `claude` |
+| `codex` | `codex` |
+| `pi` | `pi` |
+| `antigravity` | `antigravity` |
+| `command-code` | (下記の別手順) |
 
-- effort の `none` は pi と command-code では `off` と書く
-- command-code の deepseek には `medium` と `xhigh` が無いので、`high` と `max` に読み替える
-- antigravity の model は effort を除いた名前 (例: `gemini-4-neon`) を渡す。使える model と effort は `agy models` の一覧 (`<model>-<effort>`) で確かめ、一覧に無い effort は近い値に読み替える。一覧に無い値を渡すと起動しない
+effort の読み替え・model の形式・起動に使うフラグは各 runtime の reference に従う。
 
 ## 起動
 
@@ -49,9 +55,11 @@ orca worktree create --repo path:<clone-path> --name <task-name> --no-parent --a
 command-code は `orca agent launch` と `orca worktree create --agent` でモデルを指定できない (orca が `--model` を拒否する)。command-code は、orca の端末で CLI を直接起動する。IndependentAgent の場合は `--agent` なしの `orca worktree create` で worktree を作り、その worktree を `--worktree` に渡す:
 
 ```bash
-orca terminal create --worktree <selector> --title <task-name> --command "command-code --skip-onboarding -m <model> --effort <effort> \"\$(cat <brief-file>)\"" --json
+orca terminal create --worktree <selector> --title <task-name> \
+  --command "<command-code launch command> \"\$(cat <brief-file>)\"" --json
 ```
 
+- `<command-code launch command>` は [references/command-code.md](references/command-code.md) の起動コマンドを model / effort 変換済みで使う
 - `<brief-file>` にはブリーフを書いたファイルのパスを入れる。ブリーフを `--command` に直接埋め込むと、引用符が崩れる
 - 結果の `terminal.handle` が子の handle になる。途中経過は `orca terminal read --terminal <handle> --json` で読む
 
@@ -107,11 +115,11 @@ provider のセッションは残るので、handoff に書いた `resumeCommand
 orca terminal create --worktree id:<repoId>::<path> --title <task-name> --command "<resumeCommand>" --json
 ```
 
-`--worktree` には子が動いていた worktree (`id:<repoId>::<path>`) を指定する。結果の `terminal.handle` は次の終了のために handoff に書く。控えが無いときは `orca search` で会話の内容から探し、hit の `resumeCommand` を使う。`orca search` は Agent Session History が有効 (`orca search --index-status --json` の `result.enabled` が `true`) なホストでだけ使え、`resumeCommand` はこのマシンのホストの hit にだけ付く。worktree を消した子は再開できない。
+- `--worktree` には子が動いていた worktree (`id:<repoId>::<path>`) を指定する。結果の `terminal.handle` は次の終了のために handoff に書く。控えが無いときは `orca search` で会話の内容から探し、hit の `resumeCommand` を使う。`orca search` は Agent Session History が有効 (`orca search --index-status --json` の `result.enabled` が `true`) なホストでだけ使え、`resumeCommand` はこのマシンのホストの hit にだけ付く。worktree を消した子は再開できない。
 
 ## 複数の子と異常時
 
 - 複数の子を呼ぶときは、全員を起動してから報告をまとめて待つ。書き込む子どうしは worktree か編集範囲を分ける
-- 子が進まないときは `orca terminal read --terminal <handle> --json` で画面を読む。claude のフォルダ信頼ダイアログで止まっていれば、`orca terminal send --terminal <handle> --text 'j'` で `Yes, I trust this folder` に移してから、別の `send` で `--enter` を送る。番号キーは効かず、先に Enter を送ると claude が終了する
-- 子を止めるときは、`orca agent show <orca_session_id> --json` で子の terminal を確かめ、`orca terminal close --terminal <handle> --json` で閉じる
+- 子が進まないときは `orca terminal read --terminal <handle> --json` で画面を読む。runtime 固有の起動ダイアログで止まった場合は各 runtime の reference の対処を使う
+- 子を止めるときは `orca agent show <orca_session_id> --json` で子の terminal を確かめ、`orca terminal close --terminal <handle> --json` で閉じる
 - ここに無いコマンドやフラグが要るとき、またはコマンドが想定外に失敗したときは、`orca skills get orchestration` でインストール済みの orca に合った手順書を読む

@@ -55,6 +55,7 @@ export const KNOWN_CLIS: Record<string, string> = {
   pi: 'pi',
   'command-code': 'command-code',
   orca: 'orca',
+  rex: 'rex',
 }
 
 export function isCommandAvailable(bin: string): boolean {
@@ -191,7 +192,7 @@ export function resolveEnvironment(opts: LoadModelsOptions = {}): {
     transport = local.config.transport.trim()
     transportSource = 'local-config'
   } else {
-    transport = checkCmd('orca') ? 'orca' : 'claude-code'
+    transport = env.REX_BLOCK && checkCmd('rex') ? 'rex' : checkCmd('orca') ? 'orca' : 'claude-code'
     transportSource = 'auto'
   }
 

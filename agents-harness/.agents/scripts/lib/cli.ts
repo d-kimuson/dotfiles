@@ -13,6 +13,7 @@ import {
   resolveEnvironment,
 } from './models.ts'
 import { getModelsConfigPath } from './paths.ts'
+import { runRexCli } from './rex/cli.ts'
 import { runPotetoMode } from './poteto-mode/cli.ts'
 import {
   listModelInvocableSkills,
@@ -60,6 +61,7 @@ Usage:
   ah commands deliver [--dry-run]
   ah models [role] | --panel <name>
   ah transport [--name]
+  ah rex <subcommand> ...
   ah dashboard
   ah session
   ah sessions [--since <date>] [--until <date>] [--agent <name>]...
@@ -71,6 +73,7 @@ Usage:
   ah doctor
 
 Extensions:
+  ah rex --help
   ah poteto-mode <subcommand> ...
   ah legacy-harness <subcommand> ...`)
 }
@@ -546,6 +549,8 @@ export async function run(argv: string[]): Promise<number> {
         return cmdModels(rest)
       case 'transport':
         return cmdTransport(rest)
+      case 'rex':
+        return await runRexCli(rest)
       case 'subscriptions':
         return cmdSubscriptions(rest)
       case 'dashboard':
