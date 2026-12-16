@@ -125,11 +125,34 @@ export function execRex(args: string[], opts: RexRunOptions = {}): string {
   return res.stdout.trim()
 }
 
-export function rexJson<T>(args: string[], opts: RexRunOptions = {}): T {
-  return JSON.parse(execRex(args, opts)) as T
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-export function apiCall<T>(method: string, args: unknown, sessionId?: string): T {
+function recordOf(value: unknown, context: string): Record<string, unknown> {
+  if (!isRecord(value)) throw new Error(`${context}: expected a JSON object`)
+  return value
+}
+
+function stringOf(value: unknown, context: string): string {
+  if (typeof value !== 'string') throw new Error(`${context}: expected a string`)
+  return value
+}
+
+function optionalStringOf(value: unknown, context: string): string | undefined {
+  if (value === undefined || value === null) return undefined
+  return stringOf(value, context)
+}
+
+function parseJsonText(text: string, context: string): unknown {
+  try {
+    return JSON.parse(text) as unknown
+  } catch (err) {
+    throw new Error(`${context}: invalid JSON (${err instanceof Error ? err.message : String(err)})`)
+  }
+}
+
+function apiCallUnknown(method: string, args: unknown, sessionId?: string): unknown {
   const cliArgs = ['api', 'call']
   if (sessionId) cliArgs.push('-s', sessionId)
   cliArgs.push(method, '-')
@@ -138,32 +161,122 @@ export function apiCall<T>(method: string, args: unknown, sessionId?: string): T
     const detail = (res.stderr || res.stdout).trim()
     throw new Error(detail || `rex api call ${method} exited with status ${res.status}`)
   }
-  return JSON.parse(res.stdout) as T
+  return parseJsonText(res.stdout, `rex api call ${method}`)
+}
+
+function parseBlockInfo(value: unknown, context: string): RexBlockInfo {
+  const rec = recordOf(value, context)
+  return {
+    block_id: stringOf(rec.block_id, `${context}.block_id`),
+    label: stringOf(rec.label, `${context}.label`),
+    placement: optionalStringOf(rec.placement, `${context}.placement`) ?? 'placed',
+    creator_name: optionalStringOf(rec.creator_name, `${context}.creator_name`),
+    flavor: optionalStringOf(rec.flavor, `${context}.flavor`),
+    host_id: optionalStringOf(rec.host_id, `${context}.host_id`),
+    owner: optionalStringOf(rec.owner, `${context}.owner`) ?? null,
+    window_id: optionalStringOf(rec.window_id, `${context}.window_id`) ?? null,
+  }
+}
+
+function parseLayoutNode(value: unknown, context: string): RexLayoutNode {
+  const rec = recordOf(value, context)
+  const node: RexLayoutNode = {}
+  if (rec.block_id !== undefined && rec.block_id !== null) {
+    node.block_id = stringOf(rec.block_id, `${context}.block_id`)
+  }
+  if (rec.split !== undefined && rec.split !== null) {
+    const split = recordOf(rec.split, `${context}.split`)
+    const direction = stringOf(split.direction, `${context}.split.direction`)
+    if (direction !== 'horizontal' && direction !== 'vertical') {
+      throw new Error(`${context}.split.direction: expected horizontal or vertical`)
+    }
+    const ratio = split.ratio
+    if (typeof ratio !== 'number') throw new Error(`${context}.split.ratio: expected a number`)
+    node.split = {
+      split_id: stringOf(split.split_id, `${context}.split.split_id`),
+      direction,
+      ratio,
+      before: parseLayoutNode(split.before, `${context}.split.before`),
+      after: parseLayoutNode(split.after, `${context}.split.after`),
+    }
+  }
+  return node
+}
+
+function parseLayer(value: unknown, context: string): RexLayer {
+  const rec = recordOf(value, context)
+  const blocksValue = rec.blocks
+  if (!Array.isArray(blocksValue)) throw new Error(`${context}.blocks: expected an array`)
+  return {
+    layer_id: stringOf(rec.layer_id, `${context}.layer_id`),
+    kind: stringOf(rec.kind, `${context}.kind`),
+    layout: rec.layout === undefined || rec.layout === null ? undefined : parseLayoutNode(rec.layout, `${context}.layout`),
+    blocks: blocksValue.map((block, i) => parseBlockInfo(block, `${context}.blocks[${i}]`)),
+  }
+}
+
+function parseWindow(value: unknown, context: string): RexWindow {
+  const rec = recordOf(value, context)
+  const layersValue = rec.layers
+  if (!Array.isArray(layersValue)) throw new Error(`${context}.layers: expected an array`)
+  return {
+    window_id: stringOf(rec.window_id, `${context}.window_id`),
+    label: stringOf(rec.label, `${context}.label`),
+    focused_block_id: optionalStringOf(rec.focused_block_id, `${context}.focused_block_id`) ?? null,
+    layers: layersValue.map((layer, i) => parseLayer(layer, `${context}.layers[${i}]`)),
+  }
+}
+
+function parseSessionInspect(value: unknown, context: string): RexSessionInspect {
+  const rec = recordOf(value, context)
+  const windowsValue = rec.windows
+  if (!Array.isArray(windowsValue)) throw new Error(`${context}.windows: expected an array`)
+  const revision = rec.revision
+  if (revision !== undefined && typeof revision !== 'number') {
+    throw new Error(`${context}.revision: expected a number`)
+  }
+  return {
+    session_id: stringOf(rec.session_id, `${context}.session_id`),
+    label: stringOf(rec.label, `${context}.label`),
+    revision,
+    active_window_id: optionalStringOf(rec.active_window_id, `${context}.active_window_id`) ?? null,
+    windows: windowsValue.map((window, i) => parseWindow(window, `${context}.windows[${i}]`)),
+  }
+}
+
+function parseStringArray(value: unknown, context: string): string[] {
+  if (!Array.isArray(value)) throw new Error(`${context}: expected an array`)
+  return value.map((item, i) => stringOf(item, `${context}[${i}]`))
 }
 
 export function getRexContext(): RexContext {
   try {
-    const who = rexJson<{ session_id?: string | null; block_id?: string | null; window_id?: string | null }>([
-      'whoami',
-      '--json',
-    ])
+    const raw = parseJsonText(execRex(['whoami', '--json']), 'rex whoami')
+    const who = recordOf(raw, 'rex whoami')
     return {
-      sessionId: who.session_id ?? null,
-      blockId: who.block_id ?? null,
-      windowId: who.window_id ?? null,
+      sessionId: optionalStringOf(who.session_id, 'whoami.session_id') ?? null,
+      blockId: optionalStringOf(who.block_id, 'whoami.block_id') ?? null,
+      windowId: optionalStringOf(who.window_id, 'whoami.window_id') ?? null,
     }
   } catch {
+    // Missing Rex context is non-fatal; callers require explicit targets when needed.
     return { sessionId: null, blockId: null, windowId: null }
   }
 }
 
 export function sessionInspect(sessionId: string): RexSessionInspect {
-  return rexJson<RexSessionInspect>(['session', 'inspect', sessionId, '--json'])
+  return parseSessionInspect(
+    parseJsonText(execRex(['session', 'inspect', sessionId, '--json']), 'rex session inspect'),
+    'rex session inspect',
+  )
 }
 
 export function listSessionBlocks(sessionId: string): RexBlockInfo[] {
-  const result = apiCall<{ blocks?: RexBlockInfo[] | null }>('session.list_blocks', {}, sessionId)
-  return result.blocks ?? []
+  const raw = apiCallUnknown('session.list_blocks', {}, sessionId)
+  const result = recordOf(raw, 'session.list_blocks')
+  if (result.blocks === null || result.blocks === undefined) return []
+  if (!Array.isArray(result.blocks)) throw new Error('session.list_blocks.blocks: expected an array')
+  return result.blocks.map((block, i) => parseBlockInfo(block, `session.list_blocks.blocks[${i}]`))
 }
 
 export function newSplit(params: {
@@ -174,7 +287,7 @@ export function newSplit(params: {
   layout: RexLayoutSpec
   focus?: boolean
 }, sessionId: string): RexSplitResult {
-  return apiCall<RexSplitResult>(
+  const raw = apiCallUnknown(
     'session.new_split',
     {
       anchor_id: params.anchor_id,
@@ -186,6 +299,15 @@ export function newSplit(params: {
     },
     sessionId,
   )
+  const rec = recordOf(raw, 'session.new_split')
+  const revision = rec.revision
+  if (typeof revision !== 'number') throw new Error('session.new_split.revision: expected a number')
+  return {
+    anchor_id: optionalStringOf(rec.anchor_id, 'session.new_split.anchor_id') ?? null,
+    block_ids: parseStringArray(rec.block_ids, 'session.new_split.block_ids'),
+    split_ids: parseStringArray(rec.split_ids, 'session.new_split.split_ids'),
+    revision,
+  }
 }
 
 export function newWindow(params: {
@@ -193,7 +315,7 @@ export function newWindow(params: {
   layout: RexLayoutSpec
   focus?: boolean
 }, sessionId: string): RexWindowCreateResult {
-  return apiCall<RexWindowCreateResult>(
+  const raw = apiCallUnknown(
     'session.new_window',
     {
       window_label: params.window_label,
@@ -202,10 +324,18 @@ export function newWindow(params: {
     },
     sessionId,
   )
+  const rec = recordOf(raw, 'session.new_window')
+  const revision = rec.revision
+  if (typeof revision !== 'number') throw new Error('session.new_window.revision: expected a number')
+  return {
+    window_id: stringOf(rec.window_id, 'session.new_window.window_id'),
+    block_ids: parseStringArray(rec.block_ids, 'session.new_window.block_ids'),
+    revision,
+  }
 }
 
 export function closeBlock(sessionId: string, blockId: string): void {
-  apiCall('block.close', { block_id: blockId }, sessionId)
+  apiCallUnknown('block.close', { block_id: blockId }, sessionId)
 }
 
 export function captureBlock(sessionId: string, blockId: string, format: 'text' | 'html' | 'vt'): string {
@@ -214,8 +344,21 @@ export function captureBlock(sessionId: string, blockId: string, format: 'text' 
 
 export function terminalProcess(sessionId: string, blockId: string): RexTerminalProcess | null {
   try {
-    return apiCall<RexTerminalProcess>('block.method', { block_id: blockId, method: 'process', args: {} }, sessionId)
-  } catch {
-    return null
+    const raw = apiCallUnknown('block.method', { block_id: blockId, method: 'process', args: {} }, sessionId)
+    const rec = recordOf(raw, 'terminal.process')
+    if (rec.last_exit === null || rec.last_exit === undefined) return { last_exit: null }
+    const lastExit = recordOf(rec.last_exit, 'terminal.process.last_exit')
+    const exitCode = lastExit.exit_code
+    if (typeof exitCode !== 'number') throw new Error('terminal.process.last_exit.exit_code: expected a number')
+    return {
+      last_exit: {
+        exit_code: exitCode,
+        error: optionalStringOf(lastExit.error, 'terminal.process.last_exit.error'),
+      },
+    }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    if (/not_found|not found|method_not_found/i.test(message)) return null
+    throw err
   }
 }

@@ -74,7 +74,7 @@ export function launchArgv(
       return argv
     }
     case 'pi': {
-      const argv = ['pi', '--model', candidate.model]
+      const argv = ['pi', '--model', candidate.model, '--approve']
       if (effort) argv.push('--thinking', effort)
       if (opts.sessionId) argv.push('--session-id', opts.sessionId)
       if (opts.name) argv.push('--name', opts.name)
@@ -115,7 +115,7 @@ export function resumeArgv(record: RuntimeRecord, opts: { brief?: string } = {})
       return argv
     }
     case 'pi': {
-      const argv = ['pi', '--session', sessionId, '--model', record.model]
+      const argv = ['pi', '--session', sessionId, '--model', record.model, '--approve']
       if (effort) argv.push('--thinking', effort)
       if (brief) argv.push(brief)
       return argv

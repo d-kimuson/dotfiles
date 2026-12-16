@@ -88,6 +88,27 @@ export function ensureWorktreesIgnored(repoRoot: string, runner: CommandRunner =
   appendFileSync(excludePath, `${prefix}${IGNORE_LINE}\n`)
 }
 
+function verifyCommit(repoRoot: string, ref: string, runner: CommandRunner): boolean {
+  return git(repoRoot, ['rev-parse', '--verify', `${ref}^{commit}`], runner).status === 0
+}
+
+function resolveRemoteDefaultBase(repoRoot: string, remote: string, runner: CommandRunner): string | null {
+  const symbolic = git(repoRoot, ['symbolic-ref', '--short', `refs/remotes/${remote}/HEAD`], runner)
+  const symbolicRef = symbolic.status === 0 ? symbolic.stdout.trim() : ''
+  if (symbolicRef && verifyCommit(repoRoot, symbolicRef, runner)) return symbolicRef
+
+  const lsRemote = git(repoRoot, ['ls-remote', '--symref', remote, 'HEAD'], runner)
+  if (lsRemote.status === 0) {
+    const match = /^ref: refs\/heads\/(\S+)\tHEAD$/m.exec(lsRemote.stdout)
+    const branch = match?.[1]
+    if (branch) {
+      const ref = `${remote}/${branch}`
+      if (verifyCommit(repoRoot, ref, runner)) return ref
+    }
+  }
+  return null
+}
+
 function resolveBase(repoRoot: string, runner: CommandRunner): string {
   const remotesResult = git(repoRoot, ['remote'], runner)
   if (remotesResult.status !== 0) throw new Error(failureMessage('git remote failed', remotesResult))
@@ -97,16 +118,18 @@ function resolveBase(repoRoot: string, runner: CommandRunner): string {
     .filter(Boolean)
   const remote = remotes.includes('origin') ? 'origin' : remotes[0]
   if (!remote) {
-    const head = git(repoRoot, ['rev-parse', '--verify', 'HEAD^{commit}'], runner)
-    if (head.status !== 0) throw new Error(failureMessage('Cannot resolve HEAD for worktree base', head))
+    if (!verifyCommit(repoRoot, 'HEAD', runner)) {
+      throw new Error('Cannot resolve HEAD for worktree base; the repository has no commits')
+    }
     return 'HEAD'
   }
   const fetch = git(repoRoot, ['fetch', remote], runner)
   if (fetch.status !== 0) throw new Error(failureMessage(`git fetch ${remote} failed`, fetch))
-  const base = `${remote}/main`
-  const verify = git(repoRoot, ['rev-parse', '--verify', `${base}^{commit}`], runner)
-  if (verify.status !== 0) throw new Error(failureMessage(`Cannot resolve worktree base ${base}`, verify))
-  return base
+  const mainRef = `${remote}/main`
+  if (verifyCommit(repoRoot, mainRef, runner)) return mainRef
+  const fallback = resolveRemoteDefaultBase(repoRoot, remote, runner)
+  if (fallback) return fallback
+  throw new Error(`Cannot resolve worktree base: ${mainRef} and the remote default branch are unavailable`)
 }
 
 export function prepareWorktree(opts: PrepareWorktreeOptions): WorktreeRecord {
@@ -119,9 +142,9 @@ export function prepareWorktree(opts: PrepareWorktreeOptions): WorktreeRecord {
       : resolvePath(repoRoot, opts.worktree)
     : join(repoRoot, DEFAULT_WORKTREES_DIR, opts.name)
   const branch = opts.branch ?? `ah/${opts.name}`
+  const base = opts.base ?? resolveBase(repoRoot, runner)
   mkdirSync(dirname(path), { recursive: true })
   ensureWorktreesIgnored(repoRoot, runner)
-  const base = opts.base ?? resolveBase(repoRoot, runner)
   const add = git(repoRoot, ['worktree', 'add', '-b', branch, path, base], runner)
   if (add.status !== 0) throw new Error(failureMessage(`git worktree add failed for ${path}`, add))
   return { repoRoot, path, branch, base }

@@ -38,35 +38,47 @@ export function findWindowWithBlock(inspect: RexSessionInspect, blockId: string)
   return null
 }
 
-function nodeContainsBlock(node: RexLayoutNode, blockId: string): boolean {
-  if (node.block_id === blockId) return true
-  if (!node.split) return false
-  return nodeContainsBlock(node.split.before, blockId) || nodeContainsBlock(node.split.after, blockId)
-}
-
-function findRightColumnNode(node: RexLayoutNode, mainBlockId: string): RexLayoutNode | null {
+function findBlockPath(node: RexLayoutNode, blockId: string): RexLayoutNode[] | null {
+  if (node.block_id === blockId) return [node]
   const split = node.split
   if (!split) return null
-  const mainInBefore = nodeContainsBlock(split.before, mainBlockId)
-  const mainInAfter = nodeContainsBlock(split.after, mainBlockId)
-  if (
-    split.direction === 'horizontal' &&
-    mainInBefore &&
-    !mainInAfter
-  ) {
-    return split.after
-  }
-  if (mainInBefore) return findRightColumnNode(split.before, mainBlockId)
-  if (mainInAfter) return findRightColumnNode(split.after, mainBlockId)
+  const before = findBlockPath(split.before, blockId)
+  if (before) return [node, ...before]
+  const after = findBlockPath(split.after, blockId)
+  if (after) return [node, ...after]
   return null
 }
 
-export function findRightColumn(inspect: RexSessionInspect, mainBlockId: string): RexLayoutNode | null {
+function commonPrefix(paths: RexLayoutNode[][]): RexLayoutNode[] {
+  const first = paths[0] ?? []
+  let end = first.length
+  for (const path of paths.slice(1)) {
+    let i = 0
+    while (i < end && i < path.length && first[i] === path[i]) i++
+    end = i
+  }
+  return first.slice(0, end)
+}
+
+export function findSubagentColumn(
+  inspect: RexSessionInspect,
+  mainBlockId: string,
+  subagentBlockIds: string[],
+): RexLayoutNode | null {
   const window = findWindowWithBlock(inspect, mainBlockId)
   if (!window) return null
   const tiled = window.layers.find((layer) => layer.kind === 'tiled')
-  if (!tiled?.layout) return null
-  return findRightColumnNode(tiled.layout, mainBlockId)
+  const layoutRoot = tiled?.layout
+  if (!layoutRoot) return null
+  const paths = subagentBlockIds
+    .map((blockId) => findBlockPath(layoutRoot, blockId))
+    .filter((path): path is RexLayoutNode[] => path !== null)
+  if (paths.length === 0) return null
+  const lca = commonPrefix(paths).at(-1)
+  if (!lca) return null
+  if (lca.split?.direction === 'vertical') return lca
+  if (lca.block_id) return lca
+  return paths.at(-1)?.at(-1) ?? null
 }
 
 export interface AddSubagentOptions {
@@ -76,7 +88,7 @@ export interface AddSubagentOptions {
   cwd: string
   label: string
   env: Record<string, string>
-  existingSubagents: number
+  subagentBlockIds: string[]
   columnRatioPercent: number
 }
 
@@ -97,18 +109,18 @@ export function addSubagentBlock(opts: AddSubagentOptions): { blockId: string; w
   let anchorId: string
   let direction: 'horizontal' | 'vertical'
   let ratio: number
-  if (opts.existingSubagents === 0) {
+  if (opts.subagentBlockIds.length === 0) {
     anchorId = opts.mainBlockId
     direction = 'horizontal'
     ratio = 1 - opts.columnRatioPercent / 100
   } else {
-    const column = findRightColumn(inspect, opts.mainBlockId)
+    const column = findSubagentColumn(inspect, opts.mainBlockId, opts.subagentBlockIds)
     if (!column) throw new Error('Could not find the SubAgent column beside the Main Block')
     const columnAnchor = column.split?.split_id ?? column.block_id
     if (!columnAnchor) throw new Error('Could not resolve the SubAgent column anchor')
     anchorId = columnAnchor
     direction = 'vertical'
-    ratio = opts.existingSubagents / (opts.existingSubagents + 1)
+    ratio = column.split?.direction === 'vertical' ? opts.subagentBlockIds.length / (opts.subagentBlockIds.length + 1) : 0.5
   }
 
   const result = newSplit(

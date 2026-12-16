@@ -138,7 +138,7 @@ chezmoi update --apply=false \
 
 `~/.agents/config/providers.local.json` の代わりに環境変数でも transport と利用可能プロバイダを制御できる。
 
-- `AH_TRANSPORT`: `claude-code` / `orca` / `rex` など
+- `AH_TRANSPORT`: `claude-code` / `orca` など
 - `AH_PROVIDERS`: カンマ区切り（例: `claude-code`）
 
 `AH_TRANSPORT=claude-code` を指定した場合、単一プロバイダ環境として `ah models` は自動的に `claude-code:*` 候補のみを返す。

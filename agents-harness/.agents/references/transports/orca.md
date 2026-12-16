@@ -2,13 +2,7 @@
 
 SubAgent（同一ワークスペース）と IndependentAgent（worktree 分離）は `orca` CLI で起動し、完了報告は orca のメールで受け取る。
 
-runtime ごとの CLI 起動・effort 変換・onboarding/trust の扱い・resume command は次の reference に従う。
-
-- [Claude Code](references/claude-code.md)
-- [pi](references/pi.md)
-- [Command Code](references/command-code.md)
-- [Antigravity](references/antigravity.md)
-- [Codex](references/codex.md)
+runtime ごとの CLI 起動・effort 変換・onboarding/trust の扱い・resume command は [references.md](references.md) に従う。
 
 ## モデルの指定
 
@@ -23,8 +17,6 @@ runtime ごとの CLI 起動・effort 変換・onboarding/trust の扱い・resu
 | `pi` | `pi` |
 | `antigravity` | `antigravity` |
 | `command-code` | (下記の別手順) |
-
-effort の読み替え・model の形式・起動に使うフラグは各 runtime の reference に従う。
 
 ## 起動
 
@@ -56,10 +48,10 @@ command-code は `orca agent launch` と `orca worktree create --agent` でモ�
 
 ```bash
 orca terminal create --worktree <selector> --title <task-name> \
-  --command "<command-code launch command> \"\$(cat <brief-file>)\"" --json
+  --command "command-code <flags> \"\$(cat <brief-file>)\"" --json
 ```
 
-- `<command-code launch command>` は [references/command-code.md](references/command-code.md) の起動コマンドを model / effort 変換済みで使う
+- `<flags>` は [references.md](references.md) の Command Code 起動コマンドから `<model>`・`<effort>`・`--skip-onboarding`・`--trust` を展開したものを使う
 - `<brief-file>` にはブリーフを書いたファイルのパスを入れる。ブリーフを `--command` に直接埋め込むと、引用符が崩れる
 - 結果の `terminal.handle` が子の handle になる。途中経過は `orca terminal read --terminal <handle> --json` で読む
 

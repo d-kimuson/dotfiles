@@ -1,11 +1,11 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseDurationMs, selectRecordsForList } from './rex/cli.ts'
-import { findRightColumn, terminalLayout } from './rex/layout.ts'
+import { parseDurationMs, selectRecordsForList, type BlockStates } from './rex/cli.ts'
+import { findSubagentColumn, terminalLayout } from './rex/layout.ts'
 import { launchArgv, normalizeEffort, parseCandidate, resumeArgv } from './rex/runtime.ts'
 import {
   deleteAgentRecord,
@@ -96,6 +96,7 @@ describe('rex runtime adapters', () => {
       'pi',
       '--model',
       'openai-codex/gpt-6.1-terra',
+      '--approve',
       '--thinking',
       'off',
       '--session-id',
@@ -147,7 +148,7 @@ describe('rex runtime adapters', () => {
     )
     assert.deepEqual(
       resumeArgv({ runtime: 'pi', model: 'openai-codex/gpt-6.1-terra', effort: 'off', providerSessionId: 'sid' }),
-      ['pi', '--session', 'sid', '--model', 'openai-codex/gpt-6.1-terra', '--thinking', 'off'],
+      ['pi', '--session', 'sid', '--model', 'openai-codex/gpt-6.1-terra', '--approve', '--thinking', 'off'],
     )
     assert.deepEqual(
       resumeArgv({ runtime: 'antigravity', model: 'gemini-4-neon', effort: 'high', providerSessionId: 'sid' }, { brief: 'go' }),
@@ -216,9 +217,12 @@ describe('rex duration and state', () => {
       makeRecord({ agentId: 'live-2', repoRoot: '/repo-b', blockId: 'block:2' }),
       makeRecord({ agentId: 'stopped-1', repoRoot: '/repo-a', blockId: 'block:3', stoppedAt: '2026-01-03T00:00:00.000Z' }),
     ]
-    const live = new Map([['session:a', new Set(['block:1', 'block:2'])]])
+    const states: BlockStates = {
+      running: new Map([['session:a', new Set(['block:1', 'block:2'])]]),
+      present: new Map([['session:a', new Set(['block:1', 'block:2', 'block:3'])]]),
+    }
     assert.deepEqual(
-      selectRecordsForList(liveRecords, live, {
+      selectRecordsForList(liveRecords, states, {
         allRepos: false,
         includeStopped: false,
         repoFilter: '/repo-a',
@@ -227,7 +231,7 @@ describe('rex duration and state', () => {
       ['live-1'],
     )
     assert.deepEqual(
-      selectRecordsForList(liveRecords, live, {
+      selectRecordsForList(liveRecords, states, {
         allRepos: false,
         includeStopped: true,
         repoFilter: '/repo-a',
@@ -236,7 +240,7 @@ describe('rex duration and state', () => {
       ['live-1', 'stopped-1'],
     )
     assert.deepEqual(
-      selectRecordsForList(liveRecords, live, {
+      selectRecordsForList(liveRecords, states, {
         allRepos: true,
         includeStopped: true,
         repoFilter: null,
@@ -245,7 +249,7 @@ describe('rex duration and state', () => {
       ['live-1', 'live-2', 'stopped-1'],
     )
     assert.deepEqual(
-      selectRecordsForList(liveRecords, live, {
+      selectRecordsForList(liveRecords, states, {
         allRepos: false,
         includeStopped: false,
         repoFilter: null,
@@ -260,26 +264,37 @@ describe('rex worktree and layout', () => {
   it('creates a default worktree under $repo/.worktrees and ignores it', () => {
     const root = mkdtempSync(join(tmpdir(), 'ah-rex-worktree-'))
     const repo = join(root, 'repo')
+    const gitEnv = {
+      ...process.env,
+      HOME: root,
+      GIT_CONFIG_GLOBAL: '/dev/null',
+      GIT_CONFIG_NOSYSTEM: '1',
+    }
     try {
-      execFileSync('git', ['init', '-b', 'main', repo], { stdio: 'ignore' })
-      execFileSync('git', ['-C', repo, 'config', 'user.email', 'test@example.com'])
-      execFileSync('git', ['-C', repo, 'config', 'user.name', 'Test'])
+      execFileSync('git', ['init', '-b', 'main', repo], { stdio: 'ignore', env: gitEnv })
+      execFileSync('git', ['-C', repo, 'config', 'user.email', 'test@example.com'], { env: gitEnv })
+      execFileSync('git', ['-C', repo, 'config', 'user.name', 'Test'], { env: gitEnv })
       writeFileSync(join(repo, 'README.md'), 'test\n', 'utf8')
-      execFileSync('git', ['-C', repo, 'add', 'README.md'])
-      execFileSync('git', ['-C', repo, 'commit', '-m', 'init'], { stdio: 'ignore' })
-      assert.equal(realpathSync(resolveRepoRoot(repo) ?? ''), realpathSync(repo))
+      execFileSync('git', ['-C', repo, 'add', 'README.md'], { env: gitEnv })
+      execFileSync('git', ['-C', repo, 'commit', '-m', 'init'], { stdio: 'ignore', env: gitEnv })
+      const gitRunner: CommandRunner = (cwd, command, args) => {
+        const res = spawnSync(command, args, { cwd, encoding: 'utf8', env: gitEnv })
+        if (res.error) throw res.error
+        return { status: res.status ?? 1, stdout: res.stdout ?? '', stderr: res.stderr ?? '' }
+      }
+      assert.equal(realpathSync(resolveRepoRoot(repo, gitRunner) ?? ''), realpathSync(repo))
 
-      const worktree = prepareWorktree({ repoRoot: repo, name: 'task-1' })
+      const worktree = prepareWorktree({ repoRoot: repo, name: 'task-1', runner: gitRunner })
       assert.equal(worktree.path, join(repo, '.worktrees', 'task-1'))
       assert.equal(worktree.branch, 'ah/task-1')
       assert.equal(worktree.base, 'HEAD')
-      assert.equal(realpathSync(resolveRepoRoot(worktree.path) ?? ''), realpathSync(repo))
+      assert.equal(realpathSync(resolveRepoRoot(worktree.path, gitRunner) ?? ''), realpathSync(repo))
       assert.ok(existsSync(join(worktree.path, 'README.md')))
       assert.match(readFileSync(join(repo, '.git', 'info', 'exclude'), 'utf8'), /\/\.worktrees\//)
 
-      const status = execFileSync('git', ['-C', repo, 'status', '--porcelain'], { encoding: 'utf8' })
+      const status = execFileSync('git', ['-C', repo, 'status', '--porcelain'], { encoding: 'utf8', env: gitEnv })
       assert.equal(status.trim(), '')
-      removeWorktree(worktree)
+      removeWorktree(worktree, gitRunner)
       assert.equal(existsSync(worktree.path), false)
     } finally {
       rmSync(root, { recursive: true, force: true })
@@ -312,7 +327,36 @@ describe('rex worktree and layout', () => {
     }
   })
 
-  it('finds the right column beside the main block', () => {
+  it('falls back to the remote default branch when origin/main is missing', () => {
+    const root = mkdtempSync(join(tmpdir(), 'ah-rex-worktree-master-'))
+    const repoRoot = join(root, 'repo')
+    const calls: string[][] = []
+    const runner: CommandRunner = (_cwd, _command, args) => {
+      const gitArgs = args.slice(2)
+      calls.push(gitArgs)
+      if (gitArgs[0] === 'check-ignore') return { status: 0, stdout: '', stderr: '' }
+      if (gitArgs[0] === 'remote') return { status: 0, stdout: 'origin\n', stderr: '' }
+      if (gitArgs[0] === 'fetch') return { status: 0, stdout: '', stderr: '' }
+      if (gitArgs[0] === 'symbolic-ref') return { status: 0, stdout: 'origin/master\n', stderr: '' }
+      if (gitArgs[0] === 'rev-parse') {
+        const ref = gitArgs.at(-1) ?? ''
+        if (ref.includes('origin/main')) return { status: 1, stdout: '', stderr: 'not found' }
+        return { status: 0, stdout: 'abc123\n', stderr: '' }
+      }
+      if (gitArgs[0] === 'worktree') return { status: 0, stdout: '', stderr: '' }
+      return { status: 0, stdout: '', stderr: '' }
+    }
+    try {
+      const worktree = prepareWorktree({ repoRoot, name: 'task-master', runner })
+      assert.equal(worktree.base, 'origin/master')
+      const addCall = calls.find((args) => args[0] === 'worktree' && args[1] === 'add')
+      assert.equal(addCall?.at(-1), 'origin/master')
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('finds the SubAgent column even when another pane is right of Main', () => {
     const inspect: RexSessionInspect = {
       session_id: 'session:a',
       label: 'a',
@@ -328,23 +372,32 @@ describe('rex worktree and layout', () => {
               kind: 'tiled',
               layout: {
                 split: {
-                  split_id: 'split:h',
+                  split_id: 'split:root',
                   direction: 'horizontal',
-                  ratio: 0.65,
-                  before: { block_id: 'block:main' },
-                  after: { block_id: 'block:top' },
+                  ratio: 0.5,
+                  before: {
+                    split: {
+                      split_id: 'split:main-sub',
+                      direction: 'horizontal',
+                      ratio: 0.7,
+                      before: { block_id: 'block:main' },
+                      after: { block_id: 'block:top' },
+                    },
+                  },
+                  after: { block_id: 'block:editor' },
                 },
               },
               blocks: [
                 { block_id: 'block:main', label: 'main', placement: 'placed' },
                 { block_id: 'block:top', label: 'sub', placement: 'placed' },
+                { block_id: 'block:editor', label: 'editor', placement: 'placed' },
               ],
             },
           ],
         },
       ],
     }
-    const column = findRightColumn(inspect, 'block:main')
+    const column = findSubagentColumn(inspect, 'block:main', ['block:top'])
     assert.equal(column?.block_id, 'block:top')
     assert.deepEqual(terminalLayout({
       command: ['pi', '--model', 'x'],

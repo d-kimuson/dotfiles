@@ -1,8 +1,8 @@
 import { randomBytes } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { getAgentsHome } from '../paths.ts'
-import type { Runtime } from './runtime.ts'
+import { isRuntime, type Runtime } from './runtime.ts'
 import type { WorktreeRecord } from './worktree.ts'
 
 export type AgentKind = 'subagent' | 'independent'
@@ -24,6 +24,7 @@ export interface RexAgentRecord {
   cwd: string
   repoRoot: string | null
   worktree: WorktreeRecord | null
+  columnRatioPercent?: number | null
   providerSessionId: string | null
   createdAt: string
   updatedAt: string
@@ -65,6 +66,133 @@ export function generateAgentId(name: string): string {
   return `rex-${name}-${randomBytes(4).toString('hex')}`
 }
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+export async function withStateLock<T>(
+  name: string,
+  fn: () => Promise<T>,
+  rootDir = getRexStateDir(),
+): Promise<T> {
+  const dir = join(rootDir, 'locks')
+  ensureDir(dir)
+  const file = join(dir, `${encodeId(name)}.lock`)
+  const startedAt = Date.now()
+  while (true) {
+    try {
+      const fd = openSync(file, 'wx')
+      closeSync(fd)
+      break
+    } catch (err) {
+      if (!(err instanceof Error && 'code' in err && err.code === 'EEXIST')) throw err
+      if (Date.now() - startedAt > 30_000) throw new Error(`Timed out waiting for Rex state lock: ${file}`)
+      try {
+        if (Date.now() - statSync(file).mtimeMs > 60_000) unlinkSync(file)
+      } catch {
+        // The holder may have released the lock between checks.
+      }
+      await sleep(100)
+    }
+  }
+  try {
+    return await fn()
+  } finally {
+    try {
+      unlinkSync(file)
+    } catch {
+      // The lock may have been cleaned up as stale.
+    }
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function recordOf(value: unknown, context: string): Record<string, unknown> {
+  if (!isRecord(value)) throw new Error(`${context}: expected a JSON object`)
+  return value
+}
+
+function stringOf(value: unknown, context: string): string {
+  if (typeof value !== 'string') throw new Error(`${context}: expected a string`)
+  return value
+}
+
+function nullableStringOf(value: unknown, context: string): string | null {
+  if (value === null) return null
+  return stringOf(value, context)
+}
+
+function parseJsonText(text: string, context: string): unknown {
+  try {
+    return JSON.parse(text) as unknown
+  } catch (err) {
+    throw new Error(`${context}: invalid JSON (${err instanceof Error ? err.message : String(err)})`)
+  }
+}
+
+function parseWorktree(value: unknown, context: string): WorktreeRecord | null {
+  if (value === null) return null
+  const rec = recordOf(value, context)
+  return {
+    repoRoot: stringOf(rec.repoRoot, `${context}.repoRoot`),
+    path: stringOf(rec.path, `${context}.path`),
+    branch: stringOf(rec.branch, `${context}.branch`),
+    base: stringOf(rec.base, `${context}.base`),
+  }
+}
+
+function parseAgentRecord(value: unknown, context: string): RexAgentRecord {
+  const rec = recordOf(value, context)
+  const kind = stringOf(rec.kind, `${context}.kind`)
+  if (kind !== 'subagent' && kind !== 'independent') {
+    throw new Error(`${context}.kind: expected subagent or independent`)
+  }
+  const runtime = stringOf(rec.runtime, `${context}.runtime`)
+  if (!isRuntime(runtime)) throw new Error(`${context}.runtime: unsupported runtime ${runtime}`)
+  const columnRatio = rec.columnRatioPercent
+  if (columnRatio !== undefined && columnRatio !== null && typeof columnRatio !== 'number') {
+    throw new Error(`${context}.columnRatioPercent: expected a number or null`)
+  }
+  return {
+    agentId: stringOf(rec.agentId, `${context}.agentId`),
+    kind,
+    name: stringOf(rec.name, `${context}.name`),
+    role: stringOf(rec.role, `${context}.role`),
+    candidate: stringOf(rec.candidate, `${context}.candidate`),
+    runtime,
+    model: stringOf(rec.model, `${context}.model`),
+    effort: nullableStringOf(rec.effort, `${context}.effort`),
+    sessionId: stringOf(rec.sessionId, `${context}.sessionId`),
+    windowId: nullableStringOf(rec.windowId, `${context}.windowId`),
+    blockId: nullableStringOf(rec.blockId, `${context}.blockId`),
+    mainBlockId: nullableStringOf(rec.mainBlockId, `${context}.mainBlockId`),
+    parentId: stringOf(rec.parentId, `${context}.parentId`),
+    cwd: stringOf(rec.cwd, `${context}.cwd`),
+    repoRoot: nullableStringOf(rec.repoRoot, `${context}.repoRoot`),
+    worktree: parseWorktree(rec.worktree, `${context}.worktree`),
+    ...(columnRatio === undefined ? {} : { columnRatioPercent: columnRatio }),
+    providerSessionId: nullableStringOf(rec.providerSessionId, `${context}.providerSessionId`),
+    createdAt: stringOf(rec.createdAt, `${context}.createdAt`),
+    updatedAt: stringOf(rec.updatedAt, `${context}.updatedAt`),
+    stoppedAt: nullableStringOf(rec.stoppedAt, `${context}.stoppedAt`),
+  }
+}
+
+function parseMailboxMessage(value: unknown, context: string): MailboxMessage {
+  const rec = recordOf(value, context)
+  return {
+    id: stringOf(rec.id, `${context}.id`),
+    from: stringOf(rec.from, `${context}.from`),
+    to: stringOf(rec.to, `${context}.to`),
+    subject: stringOf(rec.subject, `${context}.subject`),
+    body: stringOf(rec.body, `${context}.body`),
+    createdAt: stringOf(rec.createdAt, `${context}.createdAt`),
+  }
+}
+
 export function saveAgentRecord(record: RexAgentRecord, rootDir = getRexStateDir()): void {
   const dir = agentsDir(rootDir)
   ensureDir(dir)
@@ -74,7 +202,7 @@ export function saveAgentRecord(record: RexAgentRecord, rootDir = getRexStateDir
 export function loadAgentRecord(agentId: string, rootDir = getRexStateDir()): RexAgentRecord | null {
   const file = join(agentsDir(rootDir), `${encodeId(agentId)}.json`)
   if (!existsSync(file)) return null
-  return JSON.parse(readFileSync(file, 'utf8')) as RexAgentRecord
+  return parseAgentRecord(parseJsonText(readFileSync(file, 'utf8'), file), file)
 }
 
 export function findAgentRecord(selector: string, rootDir = getRexStateDir()): RexAgentRecord | null {
@@ -96,7 +224,8 @@ export function listAgentRecords(rootDir = getRexStateDir()): RexAgentRecord[] {
   const records: RexAgentRecord[] = []
   for (const file of readdirSync(dir).filter((name) => name.endsWith('.json'))) {
     try {
-      records.push(JSON.parse(readFileSync(join(dir, file), 'utf8')) as RexAgentRecord)
+      const path = join(dir, file)
+      records.push(parseAgentRecord(parseJsonText(readFileSync(path, 'utf8'), path), path))
     } catch {
       // Ignore an unreadable record; the next save rewrites it.
     }
@@ -149,7 +278,7 @@ export function readMailboxMessages(
   for (const file of files) {
     const path = join(dir, file)
     try {
-      const message = JSON.parse(readFileSync(path, 'utf8')) as MailboxMessage
+      const message = parseMailboxMessage(parseJsonText(readFileSync(path, 'utf8'), path), path)
       messages.push(message)
       if (!opts.peek) unlinkSync(path)
     } catch {

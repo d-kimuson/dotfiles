@@ -31,6 +31,7 @@ import {
   readMailboxMessages,
   saveAgentRecord,
   sendMailboxMessage,
+  withStateLock,
   type RexAgentRecord,
 } from './state.ts'
 import {
@@ -43,7 +44,7 @@ import {
 } from './worktree.ts'
 
 const DEFAULT_WAIT_DURATION = '5m'
-const DEFAULT_COLUMN_RATIO = 35
+const DEFAULT_COLUMN_RATIO = 30
 const LAUNCH_PROBE_MS = 500
 
 const REX_USAGE = `Usage:
@@ -69,7 +70,7 @@ launch options:
   --brief <file|->       Brief file or stdin
   --session <selector>   Defaults to the current Rex session
   --json
-  subagent: --main-block <block> --column-ratio <percent>
+  subagent: --main-block <block> --column-ratio <percent> (default 30)
   independent: --repo <path> --base <ref> --branch <branch> --worktree <path>
 
 wait / inbox default timeout: 5m`
@@ -179,29 +180,55 @@ function parseCandidates(role: string | undefined, model: string | undefined): P
   return candidates
 }
 
-function fetchLiveBlocks(sessionIds: Iterable<string>): Map<string, Set<string>> {
-  const result = new Map<string, Set<string>>()
-  for (const sessionId of new Set(sessionIds)) {
+export interface BlockStates {
+  running: Map<string, Set<string>>
+  present: Map<string, Set<string>>
+}
+
+function isMissingSessionError(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err)
+  return /session_not_found|session not found/i.test(message)
+}
+
+function fetchBlockStates(records: RexAgentRecord[]): BlockStates {
+  const running = new Map<string, Set<string>>()
+  const present = new Map<string, Set<string>>()
+  const wantedBySession = new Map<string, Set<string>>()
+  for (const record of records) {
+    if (!record.blockId) continue
+    const wanted = wantedBySession.get(record.sessionId) ?? new Set<string>()
+    wanted.add(record.blockId)
+    wantedBySession.set(record.sessionId, wanted)
+  }
+  for (const [sessionId, wanted] of wantedBySession) {
+    let blocks
     try {
-      const blocks = listSessionBlocks(sessionId)
-      result.set(sessionId, new Set(blocks.map((block) => block.block_id)))
-    } catch {
-      result.set(sessionId, new Set())
+      blocks = listSessionBlocks(sessionId)
+    } catch (err) {
+      if (isMissingSessionError(err)) {
+        running.set(sessionId, new Set())
+        present.set(sessionId, new Set())
+        continue
+      }
+      throw err
     }
+    const runningIds = new Set<string>()
+    const presentIds = new Set<string>()
+    for (const block of blocks) {
+      if (!wanted.has(block.block_id)) continue
+      presentIds.add(block.block_id)
+      const process = terminalProcess(sessionId, block.block_id)
+      if (process !== null && process.last_exit === null) runningIds.add(block.block_id)
+    }
+    running.set(sessionId, runningIds)
+    present.set(sessionId, presentIds)
   }
-  return result
+  return { running, present }
 }
 
-function liveBlockIds(sessionId: string): Set<string> {
-  try {
-    return new Set(listSessionBlocks(sessionId).map((block) => block.block_id))
-  } catch {
-    return new Set()
-  }
-}
-
-function recordStatus(record: RexAgentRecord, live: Map<string, Set<string>>): string {
-  if (record.blockId && live.get(record.sessionId)?.has(record.blockId)) return 'running'
+function recordStatus(record: RexAgentRecord, states: BlockStates): string {
+  if (record.blockId && states.running.get(record.sessionId)?.has(record.blockId)) return 'running'
+  if (record.blockId && states.present.get(record.sessionId)?.has(record.blockId)) return 'exited'
   if (record.stoppedAt) return 'stopped'
   if (record.blockId) return 'closed'
   return 'missing'
@@ -209,11 +236,11 @@ function recordStatus(record: RexAgentRecord, live: Map<string, Set<string>>): s
 
 export function selectRecordsForList(
   records: RexAgentRecord[],
-  live: Map<string, Set<string>>,
+  states: BlockStates,
   opts: { allRepos: boolean; includeStopped: boolean; repoFilter: string | null; sessionFallback: string | null },
 ): RexAgentRecord[] {
   return records.filter((record) => {
-    const status = recordStatus(record, live)
+    const status = recordStatus(record, states)
     if (!opts.includeStopped && status !== 'running') return false
     if (opts.allRepos) return true
     if (opts.repoFilter) return record.repoRoot === opts.repoFilter
@@ -234,12 +261,12 @@ function resumeCommandFor(record: RexAgentRecord): string | null {
   )
 }
 
-function decoratedRecord(record: RexAgentRecord, live: Map<string, Set<string>>): Record<string, unknown> {
+function decoratedRecord(record: RexAgentRecord, states: BlockStates): Record<string, unknown> {
   return {
     agent_id: record.agentId,
     kind: record.kind,
     name: record.name,
-    status: recordStatus(record, live),
+    status: recordStatus(record, states),
     role: record.role,
     candidate: record.candidate,
     runtime: record.runtime,
@@ -261,8 +288,8 @@ function decoratedRecord(record: RexAgentRecord, live: Map<string, Set<string>>)
   }
 }
 
-function printAgent(record: RexAgentRecord, live: Map<string, Set<string>>, asJson: boolean): void {
-  const out = decoratedRecord(record, live)
+function printAgent(record: RexAgentRecord, states: BlockStates, asJson: boolean): void {
+  const out = decoratedRecord(record, states)
   if (asJson) {
     console.log(JSON.stringify(out, null, 2))
     return
@@ -293,31 +320,37 @@ function resolveMainBlockId(sessionId: string, selector: string): string {
   throw new Error(`Main block not found in session ${sessionId}: ${selector}`)
 }
 
-function countLiveSubagents(
+function liveSubagentBlockIds(
   records: RexAgentRecord[],
   sessionId: string,
   mainBlockId: string,
-  live: Set<string>,
-): number {
-  return records.filter(
-    (record) =>
-      record.kind === 'subagent' &&
-      record.sessionId === sessionId &&
-      record.mainBlockId === mainBlockId &&
-      record.blockId !== null &&
-      live.has(record.blockId),
-  ).length
+  states: BlockStates,
+): string[] {
+  return records
+    .filter(
+      (record) =>
+        record.kind === 'subagent' &&
+        record.sessionId === sessionId &&
+        record.mainBlockId === mainBlockId &&
+        record.blockId !== null &&
+        states.running.get(sessionId)?.has(record.blockId),
+    )
+    .map((record) => record.blockId)
+    .filter((blockId): blockId is string => blockId !== null)
 }
 
 async function waitForBlock(sessionId: string, blockId: string): Promise<boolean> {
   await sleep(LAUNCH_PROBE_MS)
+  let blocks
   try {
-    if (!listSessionBlocks(sessionId).some((block) => block.block_id === blockId)) return false
-    const process = terminalProcess(sessionId, blockId)
-    return process !== null && process.last_exit === null
-  } catch {
-    return false
+    blocks = listSessionBlocks(sessionId)
+  } catch (err) {
+    if (isMissingSessionError(err)) return false
+    throw err
   }
+  if (!blocks.some((block) => block.block_id === blockId)) return false
+  const process = terminalProcess(sessionId, blockId)
+  return process !== null && process.last_exit === null
 }
 
 function runtimeEnvironment(base: Record<string, string>): Record<string, string> {
@@ -344,6 +377,13 @@ async function cmdLaunch(args: string[]): Promise<number> {
     throw new Error('Usage: ah rex launch <subagent|independent> ...')
   }
   if (positionals.length > 1) throw new Error(`Unexpected argument: ${positionals[1]}`)
+  const invalidFlags =
+    kind === 'subagent'
+      ? ['repo', 'base', 'branch', 'worktree']
+      : ['main-block', 'column-ratio']
+  for (const flag of invalidFlags) {
+    if (flags.has(flag)) throw new Error(`--${flag} is only valid for ${kind === 'subagent' ? 'independent' : 'subagent'}`)
+  }
   const role = flagString(flags, 'role')
   const model = flagString(flags, 'model')
   const name = flagString(flags, 'name')
@@ -364,6 +404,15 @@ async function cmdLaunch(args: string[]): Promise<number> {
     AH_REX_NAME: name,
     AH_REX_PARENT_ID: parentId,
   })
+  let columnRatioPercent: number | null = null
+  if (kind === 'subagent') {
+    const rawRatio = flagString(flags, 'column-ratio')
+    const parsedRatio = rawRatio === undefined ? DEFAULT_COLUMN_RATIO : Number(rawRatio)
+    if (!Number.isFinite(parsedRatio) || parsedRatio < 1 || parsedRatio > 99) {
+      throw new Error('--column-ratio must be a number between 1 and 99')
+    }
+    columnRatioPercent = parsedRatio
+  }
 
   let mainBlockId: string | null = null
   let repoRoot: string | null = null
@@ -393,86 +442,87 @@ async function cmdLaunch(args: string[]): Promise<number> {
   }
 
   try {
-    const agentId = generateAgentId(name)
-    const columnRatioPercent = Number(flagString(flags, 'column-ratio') ?? DEFAULT_COLUMN_RATIO)
-    if (!Number.isFinite(columnRatioPercent)) throw new Error('--column-ratio must be a number')
-    const errors: string[] = []
+    return await withStateLock(`launch:${sessionId}`, async () => {
+      const agentId = generateAgentId(name)
+      const errors: string[] = []
 
-    for (const candidate of candidates) {
-      const childEnv = {
-        ...environment,
-        AH_REX_AGENT_ID: agentId,
-      }
-      const sessionIdForRuntime = supportsSessionId(candidate.runtime) ? randomUUID() : undefined
-      const argv = launchArgv(candidate, { brief, sessionId: sessionIdForRuntime, name })
-      try {
-        let created: { blockId: string; windowId: string }
-        if (kind === 'subagent') {
-          if (!mainBlockId) throw new Error('Main block is not resolved')
-          const records = listAgentRecords()
-          const live = liveBlockIds(sessionId)
-          const existingSubagents = countLiveSubagents(records, sessionId, mainBlockId, live)
-          created = addSubagentBlock({
-            sessionId,
-            mainBlockId,
-            command: argv,
-            cwd,
-            label: name,
-            env: childEnv,
-            existingSubagents,
-            columnRatioPercent,
-          })
-        } else {
-          created = createIndependentWindow({
-            sessionId,
-            name,
-            command: argv,
-            cwd,
-            env: childEnv,
-          })
+      for (const candidate of candidates) {
+        const childEnv = {
+          ...environment,
+          AH_REX_AGENT_ID: agentId,
         }
-        if (!(await waitForBlock(sessionId, created.blockId))) {
-          try {
-            closeBlock(sessionId, created.blockId)
-          } catch {
-            // A block that exited during startup may already be gone.
+        const sessionIdForRuntime = supportsSessionId(candidate.runtime) ? randomUUID() : undefined
+        const argv = launchArgv(candidate, { brief, sessionId: sessionIdForRuntime, name })
+        try {
+          let created: { blockId: string; windowId: string }
+          if (kind === 'subagent') {
+            if (!mainBlockId) throw new Error('Main block is not resolved')
+            const records = listAgentRecords()
+            const states = fetchBlockStates(records)
+            const subagentBlockIds = liveSubagentBlockIds(records, sessionId, mainBlockId, states)
+            created = addSubagentBlock({
+              sessionId,
+              mainBlockId,
+              command: argv,
+              cwd,
+              label: name,
+              env: childEnv,
+              subagentBlockIds,
+              columnRatioPercent: columnRatioPercent ?? DEFAULT_COLUMN_RATIO,
+            })
+          } else {
+            created = createIndependentWindow({
+              sessionId,
+              name,
+              command: argv,
+              cwd,
+              env: childEnv,
+            })
           }
-          errors.push(`${candidate.spec}: block exited during startup`)
-          continue
+          if (!(await waitForBlock(sessionId, created.blockId))) {
+            try {
+              closeBlock(sessionId, created.blockId)
+            } catch {
+              // A block that exited during startup may already be gone.
+            }
+            errors.push(`${candidate.spec}: block exited during startup`)
+            continue
+          }
+          const now = new Date().toISOString()
+          const record: RexAgentRecord = {
+            agentId,
+            kind,
+            name,
+            role: roleLabel,
+            candidate: candidate.spec,
+            runtime: candidate.runtime,
+            model: candidate.model,
+            effort: normalizeEffort(candidate.runtime, candidate.model, candidate.effort),
+            sessionId,
+            windowId: created.windowId,
+            blockId: created.blockId,
+            mainBlockId,
+            parentId,
+            cwd,
+            repoRoot,
+            worktree,
+            columnRatioPercent,
+            providerSessionId: sessionIdForRuntime ?? null,
+            createdAt: now,
+            updatedAt: now,
+            stoppedAt: null,
+          }
+          saveAgentRecord(record)
+          const states = fetchBlockStates([record])
+          printAgent(record, states, asJson)
+          return 0
+        } catch (err) {
+          errors.push(`${candidate.spec}: ${err instanceof Error ? err.message : String(err)}`)
         }
-        const now = new Date().toISOString()
-        const record: RexAgentRecord = {
-          agentId,
-          kind,
-          name,
-          role: roleLabel,
-          candidate: candidate.spec,
-          runtime: candidate.runtime,
-          model: candidate.model,
-          effort: normalizeEffort(candidate.runtime, candidate.model, candidate.effort),
-          sessionId,
-          windowId: created.windowId,
-          blockId: created.blockId,
-          mainBlockId,
-          parentId,
-          cwd,
-          repoRoot,
-          worktree,
-          providerSessionId: sessionIdForRuntime ?? null,
-          createdAt: now,
-          updatedAt: now,
-          stoppedAt: null,
-        }
-        saveAgentRecord(record)
-        const live = fetchLiveBlocks([sessionId])
-        printAgent(record, live, asJson)
-        return 0
-      } catch (err) {
-        errors.push(`${candidate.spec}: ${err instanceof Error ? err.message : String(err)}`)
       }
-    }
 
-    throw new Error(`Failed to launch ${kind} agent:\n${errors.map((line) => `- ${line}`).join('\n')}`)
+      throw new Error(`Failed to launch ${kind} agent:\n${errors.map((line) => `- ${line}`).join('\n')}`)
+    })
   } catch (err) {
     if (worktree) {
       try {
@@ -497,7 +547,7 @@ function cmdList(args: string[]): number {
   const allRepos = flagBool(flags, 'all') || flagBool(flags, 'all-repos')
   const includeStopped = flagBool(flags, 'all') || flagBool(flags, 'include-stopped')
   const records = listAgentRecords()
-  const live = fetchLiveBlocks(records.map((record) => record.sessionId))
+  const states = fetchBlockStates(records)
 
   let repoFilter: string | null = null
   let sessionFallback: string | null = null
@@ -509,7 +559,7 @@ function cmdList(args: string[]): number {
     if (!repoFilter && !repoArg) sessionFallback = getRexContext().sessionId
   }
 
-  const filtered = selectRecordsForList(records, live, {
+  const filtered = selectRecordsForList(records, states, {
     allRepos,
     includeStopped,
     repoFilter,
@@ -517,7 +567,7 @@ function cmdList(args: string[]): number {
   })
 
   if (asJson) {
-    console.log(JSON.stringify({ agents: filtered.map((record) => decoratedRecord(record, live)) }, null, 2))
+    console.log(JSON.stringify({ agents: filtered.map((record) => decoratedRecord(record, states)) }, null, 2))
     return 0
   }
   if (filtered.length === 0) {
@@ -525,7 +575,7 @@ function cmdList(args: string[]): number {
     return 0
   }
   for (const record of filtered) {
-    const status = recordStatus(record, live)
+    const status = recordStatus(record, states)
     console.log(
       `${record.agentId}  ${record.kind}  ${status}  ${record.name}  ${record.candidate}  block=${record.blockId ?? '-'}`,
     )
@@ -539,8 +589,8 @@ function cmdShow(args: string[]): number {
   if (!selector) throw new Error('Usage: ah rex show <agent-id> [--json]')
   const record = findAgentRecord(selector)
   if (!record) throw new Error(`Agent not found: "${selector}"`)
-  const live = fetchLiveBlocks([record.sessionId])
-  printAgent(record, live, flagBool(flags, 'json'))
+  const states = fetchBlockStates([record])
+  printAgent(record, states, flagBool(flags, 'json'))
   return 0
 }
 
@@ -554,9 +604,11 @@ function cmdRead(args: string[]): number {
   if (!selector) throw new Error('Usage: ah rex read <agent-id> [--lines <n>] [--format text|html|vt] [--json]')
   const record = findAgentRecord(selector)
   if (!record) throw new Error(`Agent not found: "${selector}"`)
-  if (!record.blockId) throw new Error(`Agent "${record.agentId}" has no live block`)
-  const live = liveBlockIds(record.sessionId)
-  if (!live.has(record.blockId)) throw new Error(`Agent "${record.agentId}" block is not live: ${record.blockId}`)
+  if (!record.blockId) throw new Error(`Agent "${record.agentId}" has no block`)
+  const states = fetchBlockStates([record])
+  if (!states.present.get(record.sessionId)?.has(record.blockId)) {
+    throw new Error(`Agent "${record.agentId}" block was not found: ${record.blockId}`)
+  }
   const format = flagString(flags, 'format') ?? 'text'
   if (format !== 'text' && format !== 'html' && format !== 'vt') {
     throw new Error('--format must be one of text, html, vt')
@@ -617,14 +669,16 @@ function cmdStop(args: string[]): number {
   if (!selector) throw new Error('Usage: ah rex stop <agent-id> [--json]')
   const record = findAgentRecord(selector)
   if (!record) throw new Error(`Agent not found: "${selector}"`)
-  const live = liveBlockIds(record.sessionId)
-  if (record.blockId && live.has(record.blockId)) closeBlock(record.sessionId, record.blockId)
+  const states = fetchBlockStates([record])
+  if (record.blockId && states.present.get(record.sessionId)?.has(record.blockId)) {
+    closeBlock(record.sessionId, record.blockId)
+  }
   const now = new Date().toISOString()
   record.stoppedAt = now
   record.updatedAt = now
   saveAgentRecord(record)
-  const liveAfter = fetchLiveBlocks([record.sessionId])
-  printAgent(record, liveAfter, flagBool(flags, 'json'))
+  const after = fetchBlockStates([record])
+  printAgent(record, after, flagBool(flags, 'json'))
   return 0
 }
 
@@ -634,8 +688,8 @@ async function cmdResume(args: string[]): Promise<number> {
   if (!selector) throw new Error('Usage: ah rex resume <agent-id> [--brief <file|->] [--json]')
   const record = findAgentRecord(selector)
   if (!record) throw new Error(`Agent not found: "${selector}"`)
-  const live = liveBlockIds(record.sessionId)
-  if (record.blockId && live.has(record.blockId)) {
+  const initialState = fetchBlockStates([record])
+  if (record.blockId && initialState.running.get(record.sessionId)?.has(record.blockId)) {
     throw new Error(`Agent "${record.agentId}" is still running; stop it before resuming`)
   }
   if (!record.providerSessionId) {
@@ -658,46 +712,61 @@ async function cmdResume(args: string[]): Promise<number> {
     AH_REX_PARENT_ID: parentId,
     AH_REX_AGENT_ID: record.agentId,
   })
-  let created: { blockId: string; windowId: string }
-  if (record.kind === 'subagent') {
-    if (!record.mainBlockId) throw new Error(`SubAgent "${record.agentId}" has no mainBlockId`)
-    const mainBlockId = resolveMainBlockId(record.sessionId, record.mainBlockId)
-    const records = listAgentRecords()
-    const existingSubagents = countLiveSubagents(records, record.sessionId, mainBlockId, live)
-    created = addSubagentBlock({
-      sessionId: record.sessionId,
-      mainBlockId,
-      command: argv,
-      cwd: record.cwd,
-      label: record.name,
-      env: environment,
-      existingSubagents,
-      columnRatioPercent: DEFAULT_COLUMN_RATIO,
-    })
-  } else {
-    if (record.worktree && !existsSync(record.worktree.path)) {
-      throw new Error(`Worktree is missing: ${record.worktree.path}`)
+  return await withStateLock(`launch:${record.sessionId}`, async () => {
+    const states = fetchBlockStates([record])
+    if (record.blockId && states.running.get(record.sessionId)?.has(record.blockId)) {
+      throw new Error(`Agent "${record.agentId}" is still running; stop it before resuming`)
     }
-    created = createIndependentWindow({
-      sessionId: record.sessionId,
-      name: record.name,
-      command: argv,
-      cwd: record.worktree?.path ?? record.cwd,
-      env: environment,
-    })
-  }
-  if (!(await waitForBlock(record.sessionId, created.blockId))) {
-    throw new Error(`Resumed ${record.runtime} agent exited during startup`)
-  }
-  const now = new Date().toISOString()
-  record.windowId = created.windowId
-  record.blockId = created.blockId
-  record.stoppedAt = null
-  record.updatedAt = now
-  saveAgentRecord(record)
-  const liveAfter = fetchLiveBlocks([record.sessionId])
-  printAgent(record, liveAfter, flagBool(flags, 'json'))
-  return 0
+    if (record.blockId && states.present.get(record.sessionId)?.has(record.blockId)) {
+      closeBlock(record.sessionId, record.blockId)
+    }
+    let created: { blockId: string; windowId: string }
+    if (record.kind === 'subagent') {
+      if (!record.mainBlockId) throw new Error(`SubAgent "${record.agentId}" has no mainBlockId`)
+      const mainBlockId = resolveMainBlockId(record.sessionId, record.mainBlockId)
+      const records = listAgentRecords()
+      const liveStates = fetchBlockStates(records)
+      const subagentBlockIds = liveSubagentBlockIds(records, record.sessionId, mainBlockId, liveStates)
+      created = addSubagentBlock({
+        sessionId: record.sessionId,
+        mainBlockId,
+        command: argv,
+        cwd: record.cwd,
+        label: record.name,
+        env: environment,
+        subagentBlockIds,
+        columnRatioPercent: record.columnRatioPercent ?? DEFAULT_COLUMN_RATIO,
+      })
+    } else {
+      if (record.worktree && !existsSync(record.worktree.path)) {
+        throw new Error(`Worktree is missing: ${record.worktree.path}`)
+      }
+      created = createIndependentWindow({
+        sessionId: record.sessionId,
+        name: record.name,
+        command: argv,
+        cwd: record.worktree?.path ?? record.cwd,
+        env: environment,
+      })
+    }
+    if (!(await waitForBlock(record.sessionId, created.blockId))) {
+      try {
+        closeBlock(record.sessionId, created.blockId)
+      } catch {
+        // A block that exited during startup may already be gone.
+      }
+      throw new Error(`Resumed ${record.runtime} agent exited during startup`)
+    }
+    const now = new Date().toISOString()
+    record.windowId = created.windowId
+    record.blockId = created.blockId
+    record.stoppedAt = null
+    record.updatedAt = now
+    saveAgentRecord(record)
+    const after = fetchBlockStates([record])
+    printAgent(record, after, flagBool(flags, 'json'))
+    return 0
+  })
 }
 
 function cmdRemove(args: string[]): number {
@@ -706,9 +775,9 @@ function cmdRemove(args: string[]): number {
   if (!selector) throw new Error('Usage: ah rex remove <agent-id> [--worktree] [--json]')
   const record = findAgentRecord(selector)
   if (!record) throw new Error(`Agent not found: "${selector}"`)
-  const live = liveBlockIds(record.sessionId)
-  if (record.blockId && live.has(record.blockId)) {
-    throw new Error(`Agent "${record.agentId}" is still running; run ah rex stop first`)
+  const states = fetchBlockStates([record])
+  if (record.blockId && states.present.get(record.sessionId)?.has(record.blockId)) {
+    throw new Error(`Agent "${record.agentId}" still has an open block; run ah rex stop first`)
   }
   if (flagBool(flags, 'worktree') && record.worktree) removeWorktree(record.worktree)
   deleteAgentRecord(record.agentId)
