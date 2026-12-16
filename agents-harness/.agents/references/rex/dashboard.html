@@ -153,7 +153,7 @@
     </section>
   </main>
   <script>
-    const state = { agents: [], selected: null, snapshot: null }
+    const state = { agents: [], selected: null, snapshot: null, listSignature: '', detailKey: null }
     const byId = (id) => state.agents.find((agent) => agent.agent_id === id)
 
     function el(tag, options = {}, children = []) {
@@ -204,7 +204,7 @@
       button.append(title, meta)
       button.addEventListener('click', () => {
         state.selected = agent.agent_id
-        renderTree()
+        renderSidebarIfChanged()
         renderDetail()
       })
       const li = el('li', {}, [button])
@@ -260,14 +260,40 @@
       dl.append(dd)
     }
 
+    function renderSidebarIfChanged() {
+      const signature = JSON.stringify(state.agents.map((agent) => [
+        agent.agent_id, agent.label, agent.status, agent.role, agent.candidate, agent.parent_id,
+      ])) + '|' + (state.selected || '')
+      if (signature === state.listSignature) return
+      state.listSignature = signature
+      renderSummary()
+      renderTree()
+    }
+
+    function detailKeyFor(agent) {
+      return [
+        agent.agent_id, agent.label, agent.status, agent.kind, agent.role, agent.candidate,
+        agent.updated_at, agent.stopped_at, agent.block_id, agent.window_id,
+        agent.provider_session_id, agent.resume_command,
+      ].join('|')
+    }
+
     function renderDetail() {
       const detail = document.getElementById('detail')
       const agent = state.selected ? byId(state.selected) : null
-      detail.replaceChildren()
       if (!agent) {
-        detail.append(el('div', { className: 'empty', text: 'Agent を選択してください' }))
+        state.detailKey = null
+        detail.replaceChildren(el('div', { className: 'empty', text: 'Agent を選択してください' }))
         return
       }
+      const key = detailKeyFor(agent)
+      if (state.detailKey === key) {
+        const pre = detail.querySelector('pre')
+        if (pre && agent.block_id) loadCapture(agent.agent_id, pre)
+        return
+      }
+      state.detailKey = key
+      detail.replaceChildren()
       detail.append(
         el('h1', { className: 'detail-title', text: agent.label || agent.name }),
         el('div', { className: 'detail-sub' }, [
@@ -305,10 +331,13 @@
         const res = await fetch(`/api/capture?agent=${encodeURIComponent(agentId)}`)
         const data = await res.json()
         if (seq !== captureSeq) return
-        if (!res.ok) pre.textContent = data.error || `capture failed (${res.status})`
-        else pre.textContent = data.content || '(empty)'
+        const text = !res.ok ? (data.error || `capture failed (${res.status})`) : (data.content || '(empty)')
+        if (pre.textContent !== text) pre.textContent = text
       } catch (err) {
-        if (seq === captureSeq) pre.textContent = String(err)
+        if (seq === captureSeq) {
+          const text = String(err)
+          if (pre.textContent !== text) pre.textContent = text
+        }
       }
     }
 
@@ -328,11 +357,8 @@
         document.getElementById('refresh').textContent = data.warning
           ? `warning: ${data.warning} · ${new Date(data.generated_at).toLocaleTimeString()}`
           : `updated ${new Date(data.generated_at).toLocaleTimeString()}`
-        renderSummary()
-        renderTree()
-        const agent = state.selected ? byId(state.selected) : null
-        if (agent && document.querySelector('.detail-title')) renderDetail()
-        else renderDetail()
+        renderSidebarIfChanged()
+        renderDetail()
       } catch (err) {
         document.getElementById('refresh').textContent = `error: ${err}`
       }
