@@ -1,87 +1,53 @@
-# Transport: rex（Rex 上での端末オーケストレーション）
+# Transport: rex
 
-SubAgent（同一ワークスペース）と IndependentAgent（worktree 分離）は `ah rex` サブコマンドで起動する。Rex は Session・Window・Block と PTY の実行基盤を提供し、`ah rex` がレイアウト・worktree・モデル選択・メッセージング・再開情報を管理する。
-
-runtime ごとの CLI 起動・effort 変換・onboarding/trust の扱い・resume command は [references.md](references.md) に従う。
+SubAgent / IndependentAgent は `ah rex` で起動する。runtime ごとの CLI コマンドは [references/agent-cli-adaption.md](references/agent-cli-adaption.md) を参照する。
 
 ## レイアウト
 
-- Session は Main Window を持ち、その Main Block の右に SubAgent 用カラムを作る
-- SubAgent は Main Block の右カラムに縦積みで追加する
-- IndependentAgent は worktree 専用の Window を1つ作る
-- 起動しても Main Window のフォーカスは奪わない
+- SubAgent: Main Block の右カラムに縦積み（幅 `--column-ratio`、既定 30%）
+- IndependentAgent: worktree ごとに Window を1つ作る
+- 起動しても Main Window のフォーカスは維持する
 
 ## 起動
 
-### SubAgent
-
 ```bash
-ah rex launch subagent --role <role> --name <task-name> --brief <brief-file> --json
+ah rex launch subagent --role <role> --name <task> --brief <file> [--main-block <block>] [--column-ratio <percent>] --json
+ah rex launch independent --role <role> --name <task> --brief <file> [--repo <path>] [--base <ref>] [--branch <branch>] [--worktree <path>] --json
 ```
 
-- `$REX_BLOCK` を Main Block とし、右カラムの幅は `--column-ratio <percent>` で指定する（既定 30%）
-- 既存の SubAgent がいる場合は同じカラムの一番下に縦積みで追加する
-- `--main-block <block>` で Main Block を上書きできる
-- モデルは `ah models <role>` の候補順にフォールバックする。`--model <runtime:model:effort>` を指定した場合はその候補だけを使う
+- モデルは `ah models <role>` の候補順にフォールバックする。`--model <runtime:model:effort>` で候補を固定する
+- IndependentAgent の worktree 既定値は `$repo/.worktrees/<name>`、branch は `ah/<name>`、base は remote を fetch した `origin/main`（無ければ remote の default branch、remote が無ければ `HEAD`）。`--worktree` の相対パスは repo root 基準
+- 起動失敗時は作成した worktree と branch をロールバックする
 
-### IndependentAgent
+## 記録・監視
 
-```bash
-ah rex launch independent --role <role> --name <task-name> --brief <brief-file> --json
-```
-
-- 既定の worktree は `$repo/.worktrees/<task-name>`。`--worktree <path>` で上書きでき、相対パスは repo root 基準
-- 既定の branch は `ah/<task-name>`（`--branch <branch>` で上書き）
-- `--base <ref>` を省略し remote がある場合は fetch してから `origin/main` をベースにする。`origin/main` が無い場合は remote の default branch を使い、remote が無ければ `HEAD` を使う
-- `$repo/.worktrees/` が ignore されていなければ `.git/info/exclude` に追加する
-- `--repo <path>` で対象リポジトリを指定できる。省略時は現在のディレクトリの git root
-- 起動に失敗した場合は作成した worktree と branch をロールバックする
-
-## 記録と監視
-
-`--json` の結果から、`agent_id`・`kind`・`candidate`・`session_id`・`window_id`・`block_id`・`cwd`・`repo_root`、IndependentAgent では `worktree` (`path`・`branch`・`base`)、分かっていれば `provider_session_id`・`resume_command` を handoff に書く。
+起動結果の `agent_id`、`block_id`、`window_id`、`worktree`、分かれば `provider_session_id` / `resume_command` を handoff に書く。
 
 ```bash
-ah rex list [--all] [--json]
+ah rex list [--all] [--json]        # 既定は current repo の running のみ。--all-repos / --include-stopped / --all
 ah rex show <agent-id> [--json]
 ah rex read <agent-id> [--lines <n>] [--format text|html|vt] [--json]
-ah rex wait <agent-id> [--for <duration>] [--json]
+ah rex wait <agent-id> [--for <duration>] [--json]   # 既定 5m
 ```
-
-- `ah rex list` は現在のリポジトリに関連する running の agent だけを返す。`--all-repos` で他リポジトリ、`--include-stopped` で停止済みも含め、`--all` は両方を含める
-- `ah rex read` は Rex の `capture` で画面とスクロールバックを返す
-- `ah rex wait` は Block の終了を待ち、既定タイムアウトは 5 分
 
 ## 完了報告
 
-子はブリーフ末尾の指示に従い、完了時に報告を送る。
+子は `ah rex report` で親に報告し、親は `ah rex inbox` で受ける。
 
 ```bash
-ah rex report --subject "<task-name>" --body-file <report-file>
+ah rex report --subject "<task>" --body-file <report-file>   # --to は AH_REX_PARENT_ID、--from は AH_REX_AGENT_ID が既定
+ah rex inbox --wait 30m --json                              # recipient は AH_REX_AGENT_ID、無ければ $REX_BLOCK。受信後に削除
 ```
 
-- `--to` を省略すると `AH_REX_PARENT_ID`、`--from` を省略すると `AH_REX_AGENT_ID` を使う
-- 本文はファイル経由で渡す
+`--wait` の既定タイムアウトは 5 分。
 
-親は `ah rex inbox --wait 30m --json` で報告を待つ。recipient を省略すると `AH_REX_AGENT_ID`、無ければ `$REX_BLOCK` を使う。`--wait` の既定タイムアウトは 5 分で、受信したメッセージは削除される。
-
-`rex send` は端末への raw 入力であり、エージェント間のメッセージングには使わない。
-
-## 終了と再開
+## 終了・再開
 
 ```bash
 ah rex stop <agent-id> --json
-ah rex resume <agent-id> [--brief <brief-file>] [--json]
+ah rex resume <agent-id> [--brief <file>] [--json]
 ah rex remove <agent-id> [--worktree] [--json]
 ```
 
-- `ah rex stop` は Block を閉じる。Block ID は消えるが state と worktree は残る
-- `ah rex resume` は記録した provider session id と resume command で新しい Block を作り、`block_id` / `window_id` を state に更新する
-- provider session id が未記録の場合は再開できない。子に `ah rex report` を実行させて記録する
-- `ah rex remove --worktree` は worktree を削除するが branch `ah/<name>` は残す。不要になった branch は `git branch -d ah/<name>` で削除する
-
-## 異常時
-
-- 子が進まないときは `ah rex read <agent-id>` で画面を読む。起動ダイアログで止まった場合は [references.md](references.md) の補足に従う
-- 複数の子を呼ぶときは全員を起動してから報告をまとめて待つ
-- 作業中の子を止めると PTY ごと止まるため、`ah rex stop` は成果物を確認した後に実行する
+- `stop` は Block を閉じる（state と worktree は残る）。`resume` は記録済み provider session id で新しい Block を作る
+- `remove --worktree` は worktree を削除し、branch `ah/<name>` は残す。不要なら `git branch -d ah/<name>`
