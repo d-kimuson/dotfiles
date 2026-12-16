@@ -10,6 +10,7 @@ import {
   getRexContext,
   listSessionBlocks,
   runRex,
+  terminalProcess,
 } from './rex.ts'
 import {
   launchArgv,
@@ -311,10 +312,16 @@ function countLiveSubagents(
 async function waitForBlock(sessionId: string, blockId: string): Promise<boolean> {
   await sleep(LAUNCH_PROBE_MS)
   try {
-    return listSessionBlocks(sessionId).some((block) => block.block_id === blockId)
+    if (!listSessionBlocks(sessionId).some((block) => block.block_id === blockId)) return false
+    const process = terminalProcess(sessionId, blockId)
+    return process !== null && process.last_exit === null
   } catch {
     return false
   }
+}
+
+function runtimeEnvironment(base: Record<string, string>): Record<string, string> {
+  return process.env.PATH ? { ...base, PATH: process.env.PATH } : base
 }
 
 async function cmdLaunch(args: string[]): Promise<number> {
@@ -352,11 +359,11 @@ async function cmdLaunch(args: string[]): Promise<number> {
   if (!sessionId) throw new Error('Cannot detect the current Rex session; pass --session <selector>')
   const brief = withReportInstruction(readTextInput(briefFile), name)
   const parentId = process.env.AH_REX_AGENT_ID ?? process.env.REX_BLOCK ?? context.blockId ?? 'unknown'
-  const environment = {
+  const environment = runtimeEnvironment({
     AH_REX_KIND: kind,
     AH_REX_NAME: name,
     AH_REX_PARENT_ID: parentId,
-  }
+  })
 
   let mainBlockId: string | null = null
   let repoRoot: string | null = null
@@ -425,6 +432,11 @@ async function cmdLaunch(args: string[]): Promise<number> {
           })
         }
         if (!(await waitForBlock(sessionId, created.blockId))) {
+          try {
+            closeBlock(sessionId, created.blockId)
+          } catch {
+            // A block that exited during startup may already be gone.
+          }
           errors.push(`${candidate.spec}: block exited during startup`)
           continue
         }
@@ -640,12 +652,12 @@ async function cmdResume(args: string[]): Promise<number> {
   const argv = resumeArgv(runtimeRecord, { brief })
   const context = getRexContext()
   const parentId = record.parentId || process.env.AH_REX_AGENT_ID || process.env.REX_BLOCK || context.blockId || 'unknown'
-  const environment = {
+  const environment = runtimeEnvironment({
     AH_REX_KIND: record.kind,
     AH_REX_NAME: record.name,
     AH_REX_PARENT_ID: parentId,
     AH_REX_AGENT_ID: record.agentId,
-  }
+  })
   let created: { blockId: string; windowId: string }
   if (record.kind === 'subagent') {
     if (!record.mainBlockId) throw new Error(`SubAgent "${record.agentId}" has no mainBlockId`)

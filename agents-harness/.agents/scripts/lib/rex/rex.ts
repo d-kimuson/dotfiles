@@ -59,6 +59,10 @@ export interface RexSessionInspect {
   windows: RexWindow[]
 }
 
+export interface RexTerminalProcess {
+  last_exit: { exit_code: number; error?: string } | null
+}
+
 export interface RexSplitResult {
   anchor_id: string | null
   block_ids: string[]
@@ -206,4 +210,12 @@ export function closeBlock(sessionId: string, blockId: string): void {
 
 export function captureBlock(sessionId: string, blockId: string, format: 'text' | 'html' | 'vt'): string {
   return execRex(['capture', '-s', sessionId, '-b', blockId, '--format', format, '--trim'])
+}
+
+export function terminalProcess(sessionId: string, blockId: string): RexTerminalProcess | null {
+  try {
+    return apiCall<RexTerminalProcess>('block.method', { block_id: blockId, method: 'process', args: {} }, sessionId)
+  } catch {
+    return null
+  }
 }
