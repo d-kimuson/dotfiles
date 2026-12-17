@@ -10,6 +10,8 @@ SubAgent / IndependentAgent は `ah rex` で起動する。runtime ごとの CLI
 
 ## 起動
 
+必ず cwd 上で下記コマンドで起動する
+
 ```bash
 ah rex launch subagent --role <role> --name <task> --brief <file> [--label <text>] [--label-template <template>] [--main-block <block>] [--column-ratio <percent>] --json
 ah rex launch independent --role <role> --name <task> --brief <file> [--label <text>] [--label-template <template>] [--repo <path>] [--base <ref>] [--branch <branch>] [--worktree <path>] --json
