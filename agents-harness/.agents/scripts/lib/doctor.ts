@@ -10,13 +10,13 @@ import {
 import {
   getDbPath,
   getModelsConfigPath,
-  getPotetoModeHome,
   getProvidersLocalConfigPath,
+  PLAYBOOKS_DIR,
   SHARED_REFERENCES_DIR,
   SKILLS_DIR,
 } from './paths.ts'
-import { openBoardDb } from './poteto-mode/db.ts'
-import { validatePlaybooks } from './poteto-mode/validate.ts'
+import { openPlaybookDb } from './playbooks/db.ts'
+import { validatePlaybooks } from './playbooks/validate.ts'
 import { findLockDrift } from './external-skills.ts'
 import { listSkills, loadSkillOverrides, type SkillMeta, type SkillOverrides } from './skills.ts'
 
@@ -121,23 +121,23 @@ export function runDoctor(): DoctorCheck[] {
   }
 
   checks.push({
-    name: 'poteto-mode-home',
-    status: 'ok',
-    detail: getPotetoModeHome(),
+    name: 'playbooks-dir',
+    status: existsSync(PLAYBOOKS_DIR) ? 'ok' : 'warn',
+    detail: PLAYBOOKS_DIR,
   })
 
   try {
-    const db = openBoardDb()
+    const db = openPlaybookDb()
     db.prepare('SELECT 1').get()
     db.close()
     checks.push({
-      name: 'sqlite-board',
+      name: 'playbooks-db',
       status: 'ok',
       detail: `WAL enabled at ${getDbPath()}`,
     })
   } catch (err) {
     checks.push({
-      name: 'sqlite-board',
+      name: 'playbooks-db',
       status: 'fail',
       detail: err instanceof Error ? err.message : String(err),
     })
@@ -197,7 +197,7 @@ export function runDoctor(): DoctorCheck[] {
     checks.push({
       name: 'models-config',
       status: 'warn',
-      detail: `Not found at ${getModelsConfigPath()}. Run \`ah poteto-mode use-playbook configure-poteto-mode\`.`,
+      detail: `Not found at ${getModelsConfigPath()} (restore the tracked file).`,
     })
   }
 

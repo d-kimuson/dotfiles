@@ -14,7 +14,8 @@ import {
 } from './models.ts'
 import { getModelsConfigPath } from './paths.ts'
 import { runRexCli } from './rex/cli.ts'
-import { runPotetoMode } from './poteto-mode/cli.ts'
+import { runPlaybooks } from './playbooks/cli.ts'
+import { listPlaybookFiles } from './playbooks/playbook.ts'
 import {
   listModelInvocableSkills,
   listSkillGroups,
@@ -62,6 +63,7 @@ Usage:
   ah models [role] | --panel <name>
   ah transport [--name]
   ah rex <subcommand> ...
+  ah playbooks <subcommand> ...
   ah dashboard
   ah session
   ah sessions [--since <date>] [--until <date>] [--agent <name>]...
@@ -74,7 +76,7 @@ Usage:
 
 Extensions:
   ah rex --help
-  ah poteto-mode <subcommand> ...
+  ah playbooks --help
   ah legacy-harness <subcommand> ...`)
 }
 
@@ -137,6 +139,13 @@ function cmdLoadContext(): number {
       }
       lines.push('')
     }
+  }
+
+  const playbookCount = listPlaybookFiles().length
+  if (playbookCount > 0) {
+    lines.push('## Playbooks')
+    lines.push(`${playbookCount} playbook(s) (\`ah playbooks list\` / \`ah playbooks use <name>\`)`)
+    lines.push('')
   }
 
   console.log(lines.join('\n').trimEnd())
@@ -563,8 +572,8 @@ export async function run(argv: string[]): Promise<number> {
         return runSessions(rest)
       case 'doctor':
         return cmdDoctor()
-      case 'poteto-mode':
-        return runPotetoMode(rest)
+      case 'playbooks':
+        return runPlaybooks(rest)
       case 'legacy-harness':
         return await runLegacyHarness(rest)
       default:

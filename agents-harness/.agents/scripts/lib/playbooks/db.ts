@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { ensureRuntimeDirs, getDbPath } from '../paths.ts'
 
-export function openBoardDb(): DatabaseSync {
+export function openPlaybookDb(): DatabaseSync {
   ensureRuntimeDirs()
   const db = new DatabaseSync(getDbPath())
   db.exec('PRAGMA journal_mode = WAL;')
@@ -26,8 +26,16 @@ export function openBoardDb(): DatabaseSync {
 export function getLoadedRefs(db: DatabaseSync, sessionId: string): Set<string> {
   const rows = db
     .prepare('SELECT ref_name FROM session_refs WHERE session_id = ?')
-    .all(sessionId) as unknown as { ref_name: string }[]
-  return new Set(rows.map((r) => r.ref_name))
+    .all(sessionId)
+  return new Set(
+    rows.filter(
+      (row): row is { ref_name: string } =>
+        typeof row === 'object' &&
+        row !== null &&
+        'ref_name' in row &&
+        typeof row.ref_name === 'string',
+    ).map((row) => row.ref_name),
+  )
 }
 
 export function recordLoadedRef(

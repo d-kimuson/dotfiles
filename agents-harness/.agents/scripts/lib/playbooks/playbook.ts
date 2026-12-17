@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
-import { PLAYBOOKS_DIR, POTETO_MODE_REFERENCES_DIR, SHARED_REFERENCES_DIR } from '../paths.ts'
+import { PLAYBOOKS_DIR, SHARED_REFERENCES_DIR } from '../paths.ts'
 import { resolveSkillPath } from '../skills.ts'
 import { parseYaml, type YamlValue } from '../yaml.ts'
 
@@ -34,6 +34,10 @@ export interface ResolvedReference {
   content: string
 }
 
+export interface PlaybookDirOptions {
+  readonly playbooksDir?: string
+}
+
 function collectYamlFiles(dir: string): string[] {
   if (!existsSync(dir)) return []
   const results: string[] = []
@@ -48,8 +52,8 @@ function collectYamlFiles(dir: string): string[] {
   return results.sort()
 }
 
-export function listPlaybookFiles(): string[] {
-  return collectYamlFiles(PLAYBOOKS_DIR)
+export function listPlaybookFiles(opts: PlaybookDirOptions = {}): string[] {
+  return collectYamlFiles(opts.playbooksDir ?? PLAYBOOKS_DIR)
 }
 
 function asRecord(val: YamlValue, label: string): Record<string, YamlValue> {
@@ -126,12 +130,15 @@ export function parsePlaybookFile(filePath: string): Playbook {
   }
 }
 
-export function loadAllPlaybooks(): Playbook[] {
-  return listPlaybookFiles().map((fp) => parsePlaybookFile(fp))
+export function loadAllPlaybooks(opts: PlaybookDirOptions = {}): Playbook[] {
+  return listPlaybookFiles(opts).map((fp) => parsePlaybookFile(fp))
 }
 
-export function loadPlaybookByName(name: string): Playbook | null {
-  const all = loadAllPlaybooks()
+export function loadPlaybookByName(
+  name: string,
+  opts: PlaybookDirOptions = {},
+): Playbook | null {
+  const all = loadAllPlaybooks(opts)
   return all.find((p) => p.name === name) ?? null
 }
 
@@ -144,9 +151,8 @@ export function resolveReferencePath(refName: string): string | null {
   const candidates = [
     join(SHARED_REFERENCES_DIR, `${normalized}.md`),
     join(SHARED_REFERENCES_DIR, 'transports', `${normalized}.md`),
-    join(POTETO_MODE_REFERENCES_DIR, `${normalized}.md`),
-    join(POTETO_MODE_REFERENCES_DIR, 'principles', `${normalized}.md`),
-    join(POTETO_MODE_REFERENCES_DIR, 'knowledge', `${normalized}.md`),
+    join(SHARED_REFERENCES_DIR, 'principles', `${normalized}.md`),
+    join(SHARED_REFERENCES_DIR, 'knowledge', `${normalized}.md`),
   ]
   for (const candidate of candidates) {
     if (existsSync(candidate)) return candidate

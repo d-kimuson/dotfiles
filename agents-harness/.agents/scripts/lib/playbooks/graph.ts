@@ -2,7 +2,8 @@ import { listSkills } from '../skills.ts'
 import type { Playbook } from './playbook.ts'
 
 export interface DepGraphOptions {
-  includeRefs?: boolean
+  readonly includeRefs?: boolean
+  readonly skillNames?: ReadonlySet<string>
 }
 
 export function renderDepGraphAscii(
@@ -10,7 +11,7 @@ export function renderDepGraphAscii(
   opts: DepGraphOptions = {},
 ): string {
   const byName = new Map(playbooks.map((p) => [p.name, p]))
-  const skillNames = new Set(listSkills().map((s) => s.name))
+  const skillNames = opts.skillNames ?? new Set(listSkills().map((s) => s.name))
   const lines: string[] = []
 
   for (const pb of playbooks) {
@@ -289,7 +290,7 @@ export function renderDepGraphHtml(playbooks: Playbook[]): string {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>poteto-mode 依存関係グラフ</title>
+  <title>Playbook 依存関係グラフ</title>
   <style>
     html, body {
       margin: 0;
@@ -306,9 +307,9 @@ export function renderDepGraphHtml(playbooks: Playbook[]): string {
   <script type="module" src="https://cdn.jsdelivr.net/npm/dev-process-kit@${DPK_VERSION}/dist/index.js"></script>
 </head>
 <body>
-  <dpk-app lang="ja" storage-key="poteto-mode-dependency-graph" page-nav="sidebar-wide">
+  <dpk-app lang="ja" storage-key="playbook-dependency-graph" page-nav="sidebar-wide">
     <script type="application/json">
-      { "title": "poteto-mode 依存関係グラフ" }
+      { "title": "Playbook 依存関係グラフ" }
     </script>
 
     <dpk-page lang="ja" name="playbooks" label="Playbook × Skill">

@@ -1,10 +1,15 @@
-import { loadModelsConfig, lookupRole } from '../models.ts'
+import {
+  loadModelsConfig,
+  lookupRole,
+  type ResolvedModelsConfig,
+} from '../models.ts'
 import { resolveSkillPath } from '../skills.ts'
 import {
   listPlaybookFiles,
   parsePlaybookFile,
   resolveReferencePath,
   type Playbook,
+  type PlaybookDirOptions,
 } from './playbook.ts'
 
 export interface ValidationIssue {
@@ -13,9 +18,17 @@ export interface ValidationIssue {
   message: string
 }
 
-export function validatePlaybooks(): ValidationIssue[] {
+export interface ValidatePlaybooksOptions extends PlaybookDirOptions {
+  readonly modelsConfig?: ResolvedModelsConfig | null
+  readonly resolveReference?: (name: string) => string | null
+  readonly resolveSkill?: (name: string) => string | null
+}
+
+export function validatePlaybooks(opts: ValidatePlaybooksOptions = {}): ValidationIssue[] {
   const issues: ValidationIssue[] = []
-  const files = listPlaybookFiles()
+  const resolveReference = opts.resolveReference ?? resolveReferencePath
+  const resolveSkill = opts.resolveSkill ?? resolveSkillPath
+  const files = listPlaybookFiles(opts)
   const playbooks: Playbook[] = []
 
   for (const fp of files) {
@@ -50,7 +63,7 @@ export function validatePlaybooks(): ValidationIssue[] {
     }
 
     for (const ref of pb.references) {
-      if (!resolveReferencePath(ref)) {
+      if (!resolveReference(ref)) {
         issues.push({
           level: 'error',
           source: pb.filePath,
@@ -67,7 +80,7 @@ export function validatePlaybooks(): ValidationIssue[] {
           message: `Empty plain todo content in playbook "${pb.name}"`,
         })
       }
-      if (todo.type === 'skill' && !resolveSkillPath(todo.skill)) {
+      if (todo.type === 'skill' && !resolveSkill(todo.skill)) {
         issues.push({
           level: 'error',
           source: pb.filePath,
@@ -84,7 +97,7 @@ export function validatePlaybooks(): ValidationIssue[] {
     }
   }
 
-  const modelsConfig = loadModelsConfig()
+  const modelsConfig = opts.modelsConfig === undefined ? loadModelsConfig() : opts.modelsConfig
 
   for (const pb of playbooks) {
     for (const todo of pb.todos) {
@@ -104,7 +117,7 @@ export function validatePlaybooks(): ValidationIssue[] {
             message: `Playbook "${pb.name}" references unknown playbook "${todo.playbook}"`,
           })
         }
-        if (todo.skill && !resolveSkillPath(todo.skill)) {
+        if (todo.skill && !resolveSkill(todo.skill)) {
           issues.push({
             level: 'error',
             source: pb.filePath,
@@ -133,12 +146,9 @@ export function validatePlaybooks(): ValidationIssue[] {
     if (pb) {
       for (const todo of pb.todos) {
         if (todo.type === 'plain') continue
-        const next =
-          todo.type === 'playbook'
-            ? todo.playbook
-            : todo.type === 'agent'
-              ? todo.playbook
-              : undefined
+        let next: string | undefined
+        if (todo.type === 'playbook') next = todo.playbook
+        else if (todo.type === 'agent') next = todo.playbook
         if (!next || !byName.has(next)) continue
         if (todo.when) continue
         const nextState = state.get(next)

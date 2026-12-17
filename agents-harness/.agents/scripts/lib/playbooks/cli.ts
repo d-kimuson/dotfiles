@@ -1,18 +1,18 @@
 import { currentSession } from '../session.ts'
 import { resolveSkillPath } from '../skills.ts'
-import { getLoadedRefs, openBoardDb, recordLoadedRef } from './db.ts'
+import { getLoadedRefs, openPlaybookDb, recordLoadedRef } from './db.ts'
 import { renderDepGraphAscii, renderDepGraphHtml, renderDepGraphMermaid } from './graph.ts'
 import { loadAllPlaybooks, loadPlaybookByName, loadReference, type TodoItem } from './playbook.ts'
 import { validatePlaybooks } from './validate.ts'
 
-export function printPotetoModeHelp(): void {
-  console.log(`ah poteto-mode
+export function printPlaybooksHelp(): void {
+  console.log(`ah playbooks
 
 Usage:
-  ah poteto-mode list-playbooks
-  ah poteto-mode use-playbook [--session <session-id>] [--force-refs] <name>
-  ah poteto-mode show-dep-graph [--format ascii|mermaid|html] [--include-refs]
-  ah poteto-mode validate`)
+  ah playbooks list
+  ah playbooks use [--session <session-id>] [--force-refs] <name>
+  ah playbooks graph [--format ascii|mermaid|html] [--include-refs]
+  ah playbooks validate`)
 }
 
 function formatTodoChecklist(todos: TodoItem[]): string {
@@ -48,14 +48,19 @@ function formatTodoChecklist(todos: TodoItem[]): string {
 }
 
 function cmdListPlaybooks(): number {
-  for (const pb of loadAllPlaybooks()) {
+  const playbooks = loadAllPlaybooks()
+  if (playbooks.length === 0) {
+    console.log('(no playbooks)')
+    return 0
+  }
+  for (const pb of playbooks) {
     console.log(`- **${pb.name}**: ${pb.description}`)
   }
   return 0
 }
 
 function cmdUsePlaybook(args: string[]): number {
-  let sessionId = process.env.POTETO_MODE_SESSION ?? currentSession()?.id ?? null
+  let sessionId = currentSession()?.id ?? null
   let forceRefs = false
   const positional: string[] = []
 
@@ -65,7 +70,7 @@ function cmdUsePlaybook(args: string[]): number {
     const next = args[i + 1]
     if (arg === '-h' || arg === '--help') {
       console.log(
-        'Usage: ah poteto-mode use-playbook [--session <session-id>] [--force-refs] <name>\n  --session defaults to the current session (see `ah session`).',
+        'Usage: ah playbooks use [--session <session-id>] [--force-refs] <name>\n  --session defaults to the current session (see `ah session`).',
       )
       return 0
     }
@@ -85,7 +90,7 @@ function cmdUsePlaybook(args: string[]): number {
   const name = positional[0]
   if (!name) {
     console.error(
-      'Usage: ah poteto-mode use-playbook [--session <session-id>] [--force-refs] <name>',
+      'Usage: ah playbooks use [--session <session-id>] [--force-refs] <name>',
     )
     return 1
   }
@@ -96,7 +101,7 @@ function cmdUsePlaybook(args: string[]): number {
     return 1
   }
 
-  const db = sessionId ? openBoardDb() : null
+  const db = sessionId ? openPlaybookDb() : null
   try {
     const loadedRefs = db && sessionId ? getLoadedRefs(db, sessionId) : new Set<string>()
 
@@ -190,25 +195,25 @@ function cmdValidate(): number {
   return hasErrors ? 1 : 0
 }
 
-export function runPotetoMode(argv: string[]): number {
+export function runPlaybooks(argv: string[]): number {
   const [sub, ...rest] = argv
   if (!sub || sub === '-h' || sub === '--help') {
-    printPotetoModeHelp()
+    printPlaybooksHelp()
     return 0
   }
 
   switch (sub) {
-    case 'list-playbooks':
+    case 'list':
       return cmdListPlaybooks()
-    case 'use-playbook':
+    case 'use':
       return cmdUsePlaybook(rest)
-    case 'show-dep-graph':
+    case 'graph':
       return cmdShowDepGraph(rest)
     case 'validate':
       return cmdValidate()
     default:
-      console.error(`Unknown poteto-mode subcommand: ${sub}`)
-      printPotetoModeHelp()
+      console.error(`Unknown playbooks subcommand: ${sub}`)
+      printPlaybooksHelp()
       return 1
   }
 }

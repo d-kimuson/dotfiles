@@ -13,9 +13,7 @@ export const SKILL_OVERRIDES_PATH = join(HARNESS_CONFIG_DIR, 'skill-overrides.js
 export const SKILLS_DIR = join(HARNESS_ROOT, 'skills')
 export const SHARED_REFERENCES_DIR = join(AGENTS_DIR, 'references')
 
-export const POTETO_MODE_SKILL_DIR = join(SKILLS_DIR, 'pstack', 'poteto-mode')
-export const PLAYBOOKS_DIR = join(POTETO_MODE_SKILL_DIR, 'playbooks')
-export const POTETO_MODE_REFERENCES_DIR = join(POTETO_MODE_SKILL_DIR, 'references')
+export const PLAYBOOKS_DIR = join(AGENTS_DIR, 'playbooks')
 
 export function getAgentsHome(): string {
   return process.env.AH_HOME ? resolve(process.env.AH_HOME) : join(homedir(), '.agents')
@@ -51,14 +49,18 @@ export function getLegacyPotetoModelsConfigPath(): string {
   return join(getPotetoModeHome(), 'config', 'models.json')
 }
 
+export function getPlaybooksHome(): string {
+  return join(getAgentsHome(), 'state', 'playbooks')
+}
+
 export function getDbPath(): string {
-  return join(getPotetoModeHome(), 'board.sqlite')
+  return join(getPlaybooksHome(), 'session-refs.sqlite')
 }
 
 export function ensureRuntimeDirs(): void {
   for (const dir of [
     getConfigDir(),
-    getPotetoModeHome(),
+    getPlaybooksHome(),
   ]) {
     if (!existsSync(dir)) {
       mkdirSync(dir, { recursive: true })

@@ -36,7 +36,7 @@
 
 - ユーザースコープのスキル・モデル・transport・Playbook 管理は `ah` CLI を使う
 - `ah` が `PATH` に見つからない環境では `~/.local/bin/ah` をフルパスで実行する
-- セッション冒頭で `ah load-context` を実行し、場面に合うときに読み込めるスキル一覧・この環境の transport・利用可能なモデルロール一覧を取得する
+- セッション冒頭で `ah load-context` を実行し、場面に合うときに読み込めるスキル一覧・Playbook の件数・この環境の transport・利用可能なモデルロール一覧を取得する
 
 ## Skills
 
