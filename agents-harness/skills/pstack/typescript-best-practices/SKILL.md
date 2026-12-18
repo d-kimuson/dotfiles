@@ -5,7 +5,7 @@ description: ".ts / .tsx ファイルの読み書きに適用する TypeScript �
 
 # TypeScript ベストプラクティス（TypeScript Best Practices）
 
-`.ts` または `.tsx` ファイルを読む・編集するときに適用する。まず `../../references/principles/type-system-discipline.md`（型システムの規律）を適用する。基盤となる原則は言語非依存であり、`../../references/principles/type-system-discipline.md` および `../../references/principles/boundary-discipline.md` を参照する。
+`.ts` または `.tsx` ファイルを読む・編集するときに適用する。まず `~/.agents/references/principles/type-system-discipline.md`（型システムの規律）を適用する。基盤となる原則は言語非依存であり、`~/.agents/references/principles/type-system-discipline.md` および `~/.agents/references/principles/boundary-discipline.md` を参照する。
 
 ## ルール一覧
 
@@ -22,7 +22,7 @@ description: ".ts / .tsx ファイルの読み書きに適用する TypeScript �
 | 型ガード（Type guards） | 主張を実際に検証しなければならない。嘘をつく型ガードは「安全に見える名前」の裏にバグを隠すため `as` より悪い。命名は `isX` または `hasX` とする。 |
 | 網羅性チェック（Exhaustiveness） | `default` 節に `const _exhaustive: never = x;` を書き、新しいバリアントが追加されたときにコンパイルエラーにする。 |
 | `as` より `satisfies` | リテラル型を広げずに値を検証する。 |
-| 境界バリデーション（Boundary validation） | データが入ってくる境界で名前付きドメイン型へパースする。`Record<string, unknown>` はパース地点で止める。内部では型を信頼する（`../../references/principles/boundary-discipline.md` を参照）。 |
+| 境界バリデーション（Boundary validation） | データが入ってくる境界で名前付きドメイン型へパースする。`Record<string, unknown>` はパース地点で止める。内部では型を信頼する（`~/.agents/references/principles/boundary-discipline.md` を参照）。 |
 | スキーマ由来の型（Schema-derived types） | 新しい interface を宣言する前に、`Pick`/`Omit`/`Parameters`/`ReturnType`/`Awaited`/`typeof` を使う。 |
 | オブジェクト引数（Object args） | 位置引数ではなくオブジェクトで渡し、引数順を自己文書化する。ホットパス（フレームごとの描画、トークナイザ、パーサ）では省略する。 |
 | 実物テスト（Real tests） | 実行できるものをモックしない。リーク・解放チェック付きのフレームワーク標準テストプリミティブを使い、UI は動作するビルドで検証する。ローカル実行できないものだけをモックする。 |

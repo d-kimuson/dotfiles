@@ -7,7 +7,7 @@ command: true
 
 # poteto-mode
 
-同梱スキルは `ah skills read pstack/<name>` で読む。原則は `SKILL.md` からの相対パス `references/principles/<name>.md` にある。
+同梱スキルは `ah skills read pstack/<name>` で読む。原則は `~/.agents/references/principles/<name>.md` にある。
 
 ## セッションの開始
 
@@ -18,13 +18,13 @@ command: true
 
 - 判断に影響した原則の名前と、原則に従って変えた具体的な選択を返答に書く。引用できる原則は、現在のセッションで本文を読んだ原則に限る。
 - 最初の返答 → ユーザーの目的と、目的を満たす最小の変更を明示してから作業を進める。SubAgent のブリーフ、PR の `## Why`、最終報告も目的から書き始める。
-- Agent を起動するとき → `ah transport` の手順で起動する。ブリーフの 1 行目は「最初に `ah skills read pstack/poteto-mode` を読む」とする。子 Agent は poteto-mode を自動では読み込まないため、poteto-mode の規則はブリーフ経由でしか届かない。ブリーフの 2 行目以降は目的とタスクに絞る。子 Agent に Playbook を使わせる場合は、`ah playbooks use <playbook-name>` を実行する指示を加える。
-- 実行すれば決着がつく分岐 → 質問せず `prototype` Playbook で試作する。
+- Agent を起動するとき → `ah transport` の手順で起動する。ブリーフの 1 行目は「最初に `ah skills read pstack/poteto-mode` を読む」とする。子 Agent は poteto-mode を自動では読み込まないため、poteto-mode の規則はブリーフ経由でしか届かない。ブリーフの 2 行目以降は目的とタスクに絞る。子 Agent に Playbook を使わせる場合は、`ah playbooks use <name|id>` を実行する指示を加える。
+- 実行すれば決着がつく分岐 → 質問せず試作する。
 - コード → 先にデータ構造を決める。関数の境界をまたぐ変更 → **architect**。ファンアウト → **swarm**。案の比較 → **arena**。意見が割れる設計 → **interrogate**。
 - 文章（返答、ドキュメント、PR の説明、コミットメッセージ） → **core/writing**。
 - コミット前 → **deslop**。レビュー前 → **no-comments**。
 - 計測した数値 → **benchmark-checklist**。
-- PR の状態確認 → `babysit` Playbook。CI が通ったスタックのマージ → `shipping` Playbook。
+- PR の状態確認 → `babysit` Playbook。単一 PR のマージ → `ship` Playbook。CI が通ったスタックのマージ → `ship-stacked-prs` Playbook。
 - bot のレビューコメント → 1 件ずつ内容の妥当性で判断する。
 - 長時間の作業、無人の作業 → **show-me-your-work**。
 
@@ -95,4 +95,4 @@ command: true
 
 ## Playbook
 
-タスクに合う Playbook を選び、`ah playbooks use <playbook-name>` で手順を取得する。取得した Todo は handoff ファイルの `## Todos` に転記し、Todo の進捗と handoff ファイルを更新しながら進める。大規模な作業、横断的な作業、無人の作業、合う Playbook がない作業は **figure-it-out** に回す。
+タスクに合う Playbook を選び、`ah playbooks use <name|id>` で手順を取得する。取得した Todo は handoff ファイルの `## Todos` に転記し、Todo の進捗と handoff ファイルを更新しながら進める。大規模な作業、横断的な作業、無人の作業、合う Playbook がない作業は **figure-it-out** に回す。

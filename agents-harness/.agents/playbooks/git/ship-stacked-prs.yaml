@@ -1,0 +1,66 @@
+name: ship-stacked-prs
+description: "検証済みの PR スタックを最下位から連続した範囲だけボトムアップで安全にマージする"
+references: []
+todos:
+  - type: plain
+    content: |
+      gh で対象 PR スタックの状態と並び順を確認する。
+  - type: plain
+    content: |
+      各 PR を `ship` の独立検証ルールで検証し、PASS または PASS+NOTES が
+      連続する範囲 (verified run) と上限 (ceiling) を特定する。
+      未検証の PR は範囲に含めない。
+  - type: playbook
+    playbook: ship
+  - type: plain
+    content: |
+      範囲内の最下位の未マージ PR から 1 件ずつ `ship` に従ってマージし、
+      直上の PR のベースを trunk へ付け替えて `--force-with-lease` で push し、
+      判定の有効性と CI 通過を確認して次へ進む。
+  - type: plain
+    content: |
+      マージ進行中はスタックに余計な変更を加えず
+      ~/.agents/scripts/watch-pr/watch-pr で ceiling の完了まで監視し、
+      ceiling に達したら停止して結果を報告する。
+prompt: |
+  着地 (マージ) する内容の責任を持つ。各 PR の独立検証、判定の有効性確認、
+  DoD とマージ条件の確認、1 PR のマージ手順は `ship` に従い、
+  以下はスタック固有の上書きとして適用する。
+
+  - ツール制約:
+    - すべての PR 操作に GitHub CLI (`gh`) を使用する。
+      Graphite (`gt`) は決して必須としない。
+  - 連続検証範囲と上限 (ceiling):
+    - 最下位の未マージ PR から上へ辿り、
+      `PASS` または `PASS+NOTES` が無い最初の PR の手前までを
+      今回の範囲 (上限が ceiling) とする。
+    - 未検証 PR より上にある検証済み PR は、下のコードなしに着地できないため
+      待機する。ただし、下のコードを含まず依存もしないブランチは trunk 上へ
+      移動して単独着地できる。その場合、下のコードが無い trunk 上での
+      新規判定を先に取得する。
+  - `git patch-id` による判定継続ルール:
+    - 判定はパッチを対象としており、チェーンリベースはチェックを落とさず
+      上位 PR の SHA を進める。古い判定を信頼する前に、`ship` の patch-id
+      ルールで判定時の SHA と現在の head を比較する。
+  - ボトムアップマージの詳細:
+    - 範囲内の最下位の未マージ PR から 1 件ずつ `ship` に従ってマージし、
+      直上の PR を `gh pr edit <pr> --base <trunk>` で trunk に付け替え、
+      パッチをマージ結果の上へ移動して `--force-with-lease` で push する。
+      判定の有効性は `ship` の patch-id ルールで判断し、
+      チェック通過と判定維持を確認してから次へ進む。
+    - PR を再取得して trunk への着地を確認してから次へ進む。
+  - マージ進行中の監視と不干渉:
+    - 次の PR を移動する操作以外にブランチやベースを変更しない
+      (マージはその時点でブランチとベースが持つ内容を
+      判定の有無にかかわらず着地させるため)。
+    - 利用中 CLI に `/loop` のような定期実行・監視機能があれば設定し、
+      ~/.agents/scripts/watch-pr/watch-pr --queued-stack に `--stack-prs` で
+      範囲内の PR 番号を下から上の順で渡して
+      ceiling が `COMPLETE` になるまで監視する (再起動時も同じリストを渡す)。
+    - 親 PR のマージに伴いベースが trunk へ変わるのは正常動作であり、
+      修復対象ではない。マージが停滞したら何かを変更する前に原因を特定する。
+  - 上限での停止: ceiling で停止する。範囲を延長するには新規判定が必要であり、
+    ステップ 1 からの新しいパスとして実行する。
+  - 出力形式: 検証済み範囲と ceiling、各 PR の判定と判定者、
+    満たした DoD とマージ条件、着地した PR と確認方法、
+    次のギャップに必要な対応を報告する。

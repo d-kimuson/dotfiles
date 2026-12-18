@@ -9,13 +9,13 @@ description: "既存の狭い Playbook に当てはまらない大規模移行�
 
 ## 参照原則
 
-- `../../references/principles/prove-it-works.md`
-- `../../references/principles/never-block-on-the-human.md`
-- `../../references/principles/foundational-thinking.md`
-- `../../references/principles/laziness-protocol.md`
-- `../../references/principles/separate-before-serializing-shared-state.md`
-- `../../references/principles/sequence-verifiable-units.md`
-- `../../references/principles/encode-lessons-in-structure.md`
+- `~/.agents/references/principles/prove-it-works.md`
+- `~/.agents/references/principles/never-block-on-the-human.md`
+- `~/.agents/references/principles/foundational-thinking.md`
+- `~/.agents/references/principles/laziness-protocol.md`
+- `~/.agents/references/principles/separate-before-serializing-shared-state.md`
+- `~/.agents/references/principles/sequence-verifiable-units.md`
+- `~/.agents/references/principles/encode-lessons-in-structure.md`
 
 ## 手順（タスクリスト）
 

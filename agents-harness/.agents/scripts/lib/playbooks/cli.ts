@@ -2,7 +2,13 @@ import { currentSession } from '../session.ts'
 import { resolveSkillPath } from '../skills.ts'
 import { getLoadedRefs, openPlaybookDb, recordLoadedRef } from './db.ts'
 import { renderDepGraphAscii, renderDepGraphHtml, renderDepGraphMermaid } from './graph.ts'
-import { loadAllPlaybooks, loadPlaybookByName, loadReference, type TodoItem } from './playbook.ts'
+import {
+  loadAllPlaybooks,
+  loadReference,
+  lookupPlaybook,
+  type Playbook,
+  type TodoItem,
+} from './playbook.ts'
 import { validatePlaybooks } from './validate.ts'
 
 export function printPlaybooksHelp(): void {
@@ -10,13 +16,19 @@ export function printPlaybooksHelp(): void {
 
 Usage:
   ah playbooks list
-  ah playbooks use [--session <session-id>] [--force-refs] <name>
+  ah playbooks use [--session <session-id>] [--force-refs] <name|id>
   ah playbooks graph [--format ascii|mermaid|html] [--include-refs]
   ah playbooks validate`)
 }
 
-function formatTodoChecklist(todos: TodoItem[]): string {
+function formatTodoChecklist(
+  todos: TodoItem[],
+  playbooks: readonly Playbook[],
+  fromId: string,
+): string {
   if (todos.length === 0) return '- [ ] (no todos defined)'
+  const resolve = (ref: string): string =>
+    lookupPlaybook(playbooks, ref, fromId).playbook?.id ?? ref
   return todos
     .map((t) => {
       if (t.type === 'plain') {
@@ -24,7 +36,7 @@ function formatTodoChecklist(todos: TodoItem[]): string {
       }
       const whenPrefix = t.when ? `[条件: ${t.when}] ` : ''
       if (t.type === 'playbook') {
-        return `- [ ] ${whenPrefix}[playbook] \`${t.playbook}\` を実行する`
+        return `- [ ] ${whenPrefix}[playbook] \`${resolve(t.playbook)}\` を実行する`
       }
       if (t.type === 'skill') {
         const skillPath = resolveSkillPath(t.skill)
@@ -35,7 +47,7 @@ function formatTodoChecklist(todos: TodoItem[]): string {
       const ro = t.readonly ? ', readonly' : ''
       const role = t.role ? `role=${t.role}` : 'role=default'
       if (t.playbook) {
-        return `- [ ] ${whenPrefix}[agent: ${role}, ${mode}${ro}] \`${t.playbook}\` を委譲する`
+        return `- [ ] ${whenPrefix}[agent: ${role}, ${mode}${ro}] \`${resolve(t.playbook)}\` を委譲する`
       }
       if (t.skill) {
         const skillPath = resolveSkillPath(t.skill)
@@ -54,7 +66,7 @@ function cmdListPlaybooks(): number {
     return 0
   }
   for (const pb of playbooks) {
-    console.log(`- **${pb.name}**: ${pb.description}`)
+    console.log(`- **${pb.id}**: ${pb.description}`)
   }
   return 0
 }
@@ -70,7 +82,7 @@ function cmdUsePlaybook(args: string[]): number {
     const next = args[i + 1]
     if (arg === '-h' || arg === '--help') {
       console.log(
-        'Usage: ah playbooks use [--session <session-id>] [--force-refs] <name>\n  --session defaults to the current session (see `ah session`).',
+        'Usage: ah playbooks use [--session <session-id>] [--force-refs] <name|id>\n  --session defaults to the current session (see `ah session`).',
       )
       return 0
     }
@@ -90,28 +102,36 @@ function cmdUsePlaybook(args: string[]): number {
   const name = positional[0]
   if (!name) {
     console.error(
-      'Usage: ah playbooks use [--session <session-id>] [--force-refs] <name>',
+      'Usage: ah playbooks use [--session <session-id>] [--force-refs] <name|id>',
     )
     return 1
   }
 
-  const pb = loadPlaybookByName(name)
-  if (!pb) {
-    console.error(`Playbook not found: "${name}"`)
+  const allPlaybooks = loadAllPlaybooks()
+  const found = lookupPlaybook(allPlaybooks, name)
+  if (!found.playbook) {
+    if (found.ambiguous.length > 0) {
+      console.error(
+        `Ambiguous playbook "${name}": ${found.ambiguous.map((p) => p.id).join(', ')}`,
+      )
+    } else {
+      console.error(`Playbook not found: "${name}"`)
+    }
     return 1
   }
+  const pb = found.playbook
 
   const db = sessionId ? openPlaybookDb() : null
   try {
     const loadedRefs = db && sessionId ? getLoadedRefs(db, sessionId) : new Set<string>()
 
-    console.log(`# Playbook: ${pb.name}`)
+    console.log(`# Playbook: ${pb.id}`)
     if (pb.description) {
       console.log(`\n${pb.description}`)
     }
 
     console.log(`\n## Todos (handoff ファイルの ## Todos へ転記して進める)`)
-    console.log(formatTodoChecklist(pb.todos))
+    console.log(formatTodoChecklist(pb.todos, allPlaybooks, pb.id))
 
     if (pb.prompt) {
       console.log(`\n## Prompt`)

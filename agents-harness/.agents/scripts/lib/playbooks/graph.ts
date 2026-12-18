@@ -1,5 +1,5 @@
 import { listSkills } from '../skills.ts'
-import type { Playbook } from './playbook.ts'
+import { lookupPlaybook, type Playbook } from './playbook.ts'
 
 export interface DepGraphOptions {
   readonly includeRefs?: boolean
@@ -10,12 +10,19 @@ export function renderDepGraphAscii(
   playbooks: Playbook[],
   opts: DepGraphOptions = {},
 ): string {
-  const byName = new Map(playbooks.map((p) => [p.name, p]))
   const skillNames = opts.skillNames ?? new Set(listSkills().map((s) => s.name))
   const lines: string[] = []
+  const describeTarget = (ref: string, fromId: string): string => {
+    const found = lookupPlaybook(playbooks, ref, fromId)
+    if (found.playbook) return found.playbook.id
+    if (found.ambiguous.length > 0) {
+      return `${ref} [AMBIGUOUS: ${found.ambiguous.map((p) => p.id).join(', ')}]`
+    }
+    return `${ref} [MISSING]`
+  }
 
   for (const pb of playbooks) {
-    lines.push(`${pb.name} (${pb.description || 'no description'})`)
+    lines.push(`${pb.id} (${pb.description || 'no description'})`)
     if (pb.references.length > 0 && opts.includeRefs !== false) {
       lines.push(`  refs: ${pb.references.join(', ')}`)
     }
@@ -26,8 +33,7 @@ export function renderDepGraphAscii(
       for (const dep of deps) {
         const whenTag = dep.when ? ` when(${dep.when})` : ''
         if (dep.type === 'playbook') {
-          const exists = byName.has(dep.playbook) ? '' : ' [MISSING]'
-          lines.push(`  --[playbook${whenTag}]--> ${dep.playbook}${exists}`)
+          lines.push(`  --[playbook${whenTag}]--> ${describeTarget(dep.playbook, pb.id)}`)
         } else if (dep.type === 'skill') {
           const exists = skillNames.has(dep.skill) ? '' : ' [MISSING]'
           lines.push(`  --[skill${whenTag}]--> skill:${dep.skill}${exists}`)
@@ -36,8 +42,9 @@ export function renderDepGraphAscii(
           const ro = dep.readonly ? '/ro' : ''
           const role = dep.role ?? 'default'
           if (dep.playbook) {
-            const exists = byName.has(dep.playbook) ? '' : ' [MISSING]'
-            lines.push(`  --[agent:${role}/${mode}${ro}${whenTag}]--> ${dep.playbook}${exists}`)
+            lines.push(
+              `  --[agent:${role}/${mode}${ro}${whenTag}]--> ${describeTarget(dep.playbook, pb.id)}`,
+            )
           } else if (dep.skill) {
             const exists = skillNames.has(dep.skill) ? '' : ' [MISSING]'
             lines.push(
@@ -61,12 +68,17 @@ export function renderDepGraphMermaid(
 ): string {
   const lines: string[] = ['flowchart LR']
   const safeId = (prefix: string, name: string) =>
-    `${prefix}_${name.replace(/[^a-zA-Z0-9_]/g, '_')}`
+    `${prefix}_${[...name]
+      .map((ch) => (/[A-Za-z0-9]/.test(ch) ? ch : `_${ch.codePointAt(0)!.toString(16)}_`))
+      .join('')}`
   const escapeLabel = (s: string) => s.replace(/"/g, "'")
+
+  const resolveId = (ref: string, fromId: string): string =>
+    lookupPlaybook(playbooks, ref, fromId).playbook?.id ?? ref
 
   lines.push('  subgraph Playbooks')
   for (const pb of playbooks) {
-    lines.push(`    ${safeId('pb', pb.name)}["${pb.name}"]`)
+    lines.push(`    ${safeId('pb', pb.id)}["${escapeLabel(pb.id)}"]`)
   }
   lines.push('  end')
 
@@ -96,12 +108,12 @@ export function renderDepGraphMermaid(
   }
 
   for (const pb of playbooks) {
-    const fromId = safeId('pb', pb.name)
+    const fromId = safeId('pb', pb.id)
     for (const todo of pb.todos) {
       if (todo.type === 'playbook') {
         const arrow = todo.when ? '-.->' : '-->'
         const label = todo.when ? `playbook: ${escapeLabel(todo.when)}` : 'playbook'
-        lines.push(`  ${fromId} ${arrow}|"${label}"| ${safeId('pb', todo.playbook)}`)
+        lines.push(`  ${fromId} ${arrow}|"${label}"| ${safeId('pb', resolveId(todo.playbook, pb.id))}`)
       } else if (todo.type === 'skill') {
         const arrow = todo.when ? '-.->' : '-->'
         const label = todo.when ? `skill: ${escapeLabel(todo.when)}` : 'skill'
@@ -113,7 +125,7 @@ export function renderDepGraphMermaid(
         const whenPart = todo.when ? ` | ${escapeLabel(todo.when)}` : ''
         if (todo.playbook) {
           lines.push(
-            `  ${fromId} -.->|"agent:${role} (${mode}${ro})${whenPart}"| ${safeId('pb', todo.playbook)}`,
+            `  ${fromId} -.->|"agent:${role} (${mode}${ro})${whenPart}"| ${safeId('pb', resolveId(todo.playbook, pb.id))}`,
           )
         } else if (todo.skill) {
           lines.push(
@@ -142,18 +154,16 @@ function safeJsonForScript(data: unknown): string {
 }
 
 export function renderDepGraphHtml(playbooks: Playbook[]): string {
-  const byName = new Map(playbooks.map((p) => [p.name, p]))
   const skills = listSkills()
   const skillByName = new Map(skills.map((s) => [s.name, s]))
+  const resolvePlaybook = (ref: string, fromId: string): Playbook | null =>
+    lookupPlaybook(playbooks, ref, fromId).playbook
 
   const pbModules = playbooks.map((pb) => {
-    const relPath = pb.filePath.includes('/playbooks/')
-      ? `playbooks/${pb.filePath.split('/playbooks/')[1]}`
-      : pb.name
     return {
-      id: `pb:${pb.name}`,
-      name: pb.name,
-      path: relPath,
+      id: `pb:${pb.id}`,
+      name: pb.id,
+      path: `playbooks/${pb.file}`,
       layer: 'Playbook',
       tags: ['Playbook'],
       description: pb.description || undefined,
@@ -180,12 +190,16 @@ export function renderDepGraphHtml(playbooks: Playbook[]): string {
 
   for (const pb of playbooks) {
     for (const todo of pb.todos) {
-      if (todo.type === 'playbook' && byName.has(todo.playbook)) {
+      let target: Playbook | null = null
+      if ((todo.type === 'playbook' || todo.type === 'agent') && todo.playbook) {
+        target = resolvePlaybook(todo.playbook, pb.id)
+      }
+      if (todo.type === 'playbook' && target) {
         edgeIdx++
         pbAndSkillDeps.push({
           id: `e-${edgeIdx}`,
-          from: `pb:${pb.name}`,
-          to: `pb:${todo.playbook}`,
+          from: `pb:${pb.id}`,
+          to: `pb:${target.id}`,
           contract: todo.when ? `playbook (条件: ${todo.when})` : 'playbook',
           description: todo.when ? `条件: ${todo.when}` : '同一セッションで連鎖実行',
         })
@@ -193,7 +207,7 @@ export function renderDepGraphHtml(playbooks: Playbook[]): string {
         edgeIdx++
         pbAndSkillDeps.push({
           id: `e-${edgeIdx}`,
-          from: `pb:${pb.name}`,
+          from: `pb:${pb.id}`,
           to: `sk:${todo.skill}`,
           contract: todo.when ? `skill (条件: ${todo.when})` : 'skill',
           description: todo.when ? `条件: ${todo.when}` : 'internal-skill を実行',
@@ -205,12 +219,12 @@ export function renderDepGraphHtml(playbooks: Playbook[]): string {
         const contract = todo.when
           ? `agent:${role} (${mode}${ro}) / ${todo.when}`
           : `agent:${role} (${mode}${ro})`
-        if (todo.playbook && byName.has(todo.playbook)) {
+        if (target) {
           edgeIdx++
           pbAndSkillDeps.push({
             id: `e-${edgeIdx}`,
-            from: `pb:${pb.name}`,
-            to: `pb:${todo.playbook}`,
+            from: `pb:${pb.id}`,
+            to: `pb:${target.id}`,
             contract,
             description: todo.when ? `条件: ${todo.when}` : undefined,
           })
@@ -218,7 +232,7 @@ export function renderDepGraphHtml(playbooks: Playbook[]): string {
           edgeIdx++
           pbAndSkillDeps.push({
             id: `e-${edgeIdx}`,
-            from: `pb:${pb.name}`,
+            from: `pb:${pb.id}`,
             to: `sk:${todo.skill}`,
             contract,
             description: todo.when ? `条件: ${todo.when}` : undefined,
@@ -233,7 +247,7 @@ export function renderDepGraphHtml(playbooks: Playbook[]): string {
           edgeIdx++
           pbAndSkillDeps.push({
             id: `e-${edgeIdx}`,
-            from: `pb:${pb.name}`,
+            from: `pb:${pb.id}`,
             to: `sk:${skName}`,
             contract: 'skill-ref',
           })
@@ -268,7 +282,7 @@ export function renderDepGraphHtml(playbooks: Playbook[]): string {
       edgeIdx++
       allDeps.push({
         id: `e-${edgeIdx}`,
-        from: `pb:${pb.name}`,
+        from: `pb:${pb.id}`,
         to: `ref:${ref}`,
         contract: 'reference',
       })

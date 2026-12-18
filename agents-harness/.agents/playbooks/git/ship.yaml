@@ -1,0 +1,97 @@
+name: ship
+description: "検証済みの単一 PR を DoD とマージ条件に従って安全にマージする"
+references: []
+todos:
+  - type: plain
+    content: |
+      リポジトリの DoD やマージ条件に相当するドキュメント
+      (AGENTS.md、CONTRIBUTING.md、docs/、.github/pull_request_template.md など)
+      を読んで要求項目を列挙する。
+  - type: plain
+    content: |
+      現在の head に対する有効な PASS / PASS+NOTES の判定がある場合、
+      判定時の SHA と現在の head の git patch-id を比較して有効性を確認する。
+      無効なら未判定として扱う。
+  - type: agent
+    role: reviewer
+    worktree: true
+    readonly: false
+    when: "現在の head に対する有効な PASS / PASS+NOTES の判定がない場合"
+    content: |
+      コードを書いていない独立検証用の worktree 分離 IndependentAgent を 1 体
+      起動し、プロジェクトの検証スキルまたは利用可能なブラウザ・CLI 操作手段で
+      親ブランチ対 head をユーザー視点で実機検証させ、
+      PASS / PASS+NOTES / FAIL の判定を PR に投稿させる。
+  - type: plain
+    content: |
+      判定が PASS または PASS+NOTES であることを確認する。
+      FAIL の場合はマージせず、判定内容を報告して停止する。
+  - type: plain
+    content: |
+      グリーン CI、コンフリクトなし、Draft でないこと、
+      未解決の Changes Requested がないことを確認し、
+      DoD とマージ条件の要求項目をすべて満たしていることを確認する。
+      満たせない項目がある場合はマージせず、未達の内容を報告して停止する。
+  - type: plain
+    content: |
+      ベースが trunk であることを確認してマージし、PR を再取得して
+      trunk への着地を確認する。
+prompt: |
+  PR を着地させる責任を持つ。単一 PR でもスタックの 1 PR でも同じ手順を使う。
+  呼び出し元が現在の head に対する有効な判定を既に持つ場合
+  (例: autopilot-full のルートがスウォームで検証した場合) は、
+  その判定を再利用し、新たに検証者を起動しない。
+
+  - 独立検証のルール:
+    - 1 PR につき 1 体の検証用 worktree 分離 IndependentAgent を割り当て、
+      プロジェクトの検証スキル、または利用可能なブラウザ・CLI 操作手段を用いて
+      ユーザーと同じ方法で変更を実行し、親ブランチ対 head で検証して
+      `PASS` / `PASS+NOTES` / `FAIL` を PR に投稿する。
+    - コードを書いていないエージェントによる判定のみ有効とする
+      (作者は自分の意図した動作しか検証しないため)。
+      グリーン CI や承認ボットレビューはユーザー視点の動作検証を行わないため
+      判定とはみなさない。
+    - `PASS` または `PASS+NOTES` の場合のみマージする。
+      `FAIL` または未判定の場合はマージせず、判定内容を報告して停止する。
+      `PASS+NOTES` の NOTES は報告に含める。
+    - 判定はパッチを対象とする。古い判定を信頼する前に、
+      判定時の SHA と現在の head で
+      `git diff <base>...<head> | git patch-id --stable` を比較する。
+    - パッチ差分がテスト・ドキュメント・lint 設定のみの場合、
+      対象レーンのビルド出力がノイズを除き両 SHA で一致すれば判定を維持できる。
+      ノイズとは判定 SHA の 2 回のビルド間でも現れる差分、
+      または埋め込みコミット SHA を指す。
+      読者が判断を検証できるよう、ノイズの種類ごとに対象ファイル一覧を報告する。
+      文言のみの変更は検証不要とする。
+    - 変更自体は古い判定が見ていないため新規チェックとレビューを受ける。
+      開発サーバーなどビルド出力を持たないレーンは一致を示せないため再実行し、
+      その他ドリフトしたレーンも再検証する。
+  - DoD とマージ条件:
+    - リポジトリに DoD やマージ条件に相当するドキュメント
+      (AGENTS.md、CONTRIBUTING.md、docs/、
+      .github/pull_request_template.md など) がある場合は読み、
+      要求される検証・レビュー・承認・チェック・マージ方式を確認する。
+    - グリーン CI、コンフリクトなし、Draft でないこと、
+      未解決の Changes Requested がないことは最低限の前提とする。
+      `gh pr view --json` で isDraft、mergeStateStatus、reviewDecision、
+      statusCheckRollup を確認する。
+    - 要求項目を満たせない場合はマージせず、未達の内容を報告して停止する。
+      リポジトリの条件や GitHub が強制する承認・チェックを
+      バイパスしたり無効化したりしない。
+    - マージ方式がドキュメントで指定されていればそれに従う。
+      指定がなければ `gh repo view --json` で mergeCommitAllowed、
+      squashMergeAllowed、rebaseMergeAllowed を確認し、既定は squash とする。
+  - マージ:
+    - マージ直前にベースが trunk であることを確認する。
+      ベースが親ブランチのままの PR は trunk ではなく親ブランチにマージされる。
+    - 検証した head を固定するため、検証した SHA を
+      `--match-head-commit <sha>` に指定してマージする。
+    - マージコマンドはマージキューへの投入だけでも成功を返し、
+      auto-merge の予約はマージ完了ではないため、必ず
+      `gh pr view <pr> --json state,mergedAt,baseRefName` で結果を確認する。
+      着地済み PR とは trunk をベースとして merged になっている状態を指す。
+      未マージの場合は状態を確認し、停滞していれば原因を報告して停止する。
+    - `--auto` (auto-merge) は、現在の head を判定がカバーしている PR にのみ
+      有効化する (準備ができた head をそのまま着地させてしまうため)。
+  - 出力形式: 判定結果と判定者、満たした DoD とマージ条件、
+    着地した PR と確認方法を報告する。

@@ -20,5 +20,8 @@
     "skills/legacy/legacy-harness/playbooks/*/scripts/**/*.ts",
     "skills/tools/optimize-pc/scripts/**/*.ts"
   ],
-  "exclude": ["skills/legacy/legacy-harness/playbooks/explainer-video/scripts"]
+  "exclude": [
+    "skills/legacy/legacy-harness/playbooks/explainer-video/scripts",
+    ".agents/scripts/watch-pr"
+  ]
 }

@@ -144,7 +144,7 @@ function cmdLoadContext(): number {
   const playbookCount = listPlaybookFiles().length
   if (playbookCount > 0) {
     lines.push('## Playbooks')
-    lines.push(`${playbookCount} playbook(s) (\`ah playbooks list\` / \`ah playbooks use <name>\`)`)
+    lines.push(`${playbookCount} playbook(s) (\`ah playbooks list\` / \`ah playbooks use <name|id>\`)`)
     lines.push('')
   }
 

@@ -56,6 +56,7 @@ prompt: |
       )
 
       const pb = parsePlaybookFile(path)
+      assert.equal(pb.id, 'sample')
       assert.equal(pb.name, 'sample')
       assert.equal(pb.description, 'sample playbook')
       assert.deepEqual(pb.references, ['transports/orca', 'skills/core/writing'])
@@ -91,23 +92,27 @@ prompt: |
   it('falls back to the file name and rejects unknown todo types', () => {
     withPlaybookDir((dir) => {
       const path = writePlaybook(dir, 'fallback-name.yaml', 'description: no name\n')
-      assert.equal(parsePlaybookFile(path).name, 'fallback-name')
+      const pb = parsePlaybookFile(path)
+      assert.equal(pb.id, 'fallback-name')
+      assert.equal(pb.name, 'fallback-name')
 
       const bad = writePlaybook(dir, 'bad.yaml', 'todos:\n  - type: mystery\n')
       assert.throws(() => parsePlaybookFile(bad), /unknown todo type "mystery"/)
     })
   })
 
-  it('loads playbooks from a directory and resolves by name', () => {
+  it('loads nested playbooks with hierarchical ids and resolves by id or unique name', () => {
     withPlaybookDir((dir) => {
       writePlaybook(dir, 'alpha.yaml', 'name: alpha\ndescription: a\n')
       writePlaybook(dir, 'nested/beta.yml', 'name: beta\ndescription: b\n')
 
+      const all = loadAllPlaybooks({ playbooksDir: dir })
       assert.deepEqual(
-        loadAllPlaybooks({ playbooksDir: dir }).map((p) => p.name),
-        ['alpha', 'beta'],
+        all.map((p) => p.id),
+        ['alpha', 'nested/beta'],
       )
-      assert.equal(loadPlaybookByName('beta', { playbooksDir: dir })?.description, 'b')
+      assert.equal(loadPlaybookByName('beta', { playbooksDir: dir })?.id, 'nested/beta')
+      assert.equal(loadPlaybookByName('nested/beta', { playbooksDir: dir })?.description, 'b')
       assert.equal(loadPlaybookByName('missing', { playbooksDir: dir }), null)
     })
   })
@@ -115,7 +120,7 @@ prompt: |
   it('validates duplicate names, missing targets, and dependency cycles', () => {
     withPlaybookDir((dir) => {
       writePlaybook(dir, 'a.yaml', 'name: a\ndescription: a\n')
-      writePlaybook(dir, 'a-copy.yaml', 'name: a\ndescription: duplicate\n')
+      writePlaybook(dir, 'a.yml', 'name: a\ndescription: duplicate\n')
       writePlaybook(
         dir,
         'broken.yaml',
@@ -152,7 +157,7 @@ todos:
         .filter((i) => i.level === 'error')
         .map((i) => i.message)
 
-      assert.ok(errors.some((m) => m.includes('Duplicate playbook name: "a"')))
+      assert.ok(errors.some((m) => m.includes('Duplicate playbook id: "a"')))
       assert.ok(errors.some((m) => m.includes('Missing reference "references/does-not-exist"')))
       assert.ok(errors.some((m) => m.includes('Missing skill "missing-skill"')))
       assert.ok(errors.some((m) => m.includes('unknown playbook "missing-playbook"')))
@@ -163,12 +168,12 @@ todos:
     })
   })
 
-  it('accepts a valid playbook that chains another playbook and skill', () => {
+  it('accepts a valid playbook that chains nested sibling playbooks and a skill', () => {
     withPlaybookDir((dir) => {
-      writePlaybook(dir, 'child.yaml', 'name: child\ndescription: child\n')
+      writePlaybook(dir, 'git/child.yaml', 'name: child\ndescription: child\n')
       writePlaybook(
         dir,
-        'parent.yaml',
+        'git/parent.yaml',
         `name: parent
 description: parent
 todos:
@@ -186,6 +191,43 @@ todos:
         resolveSkill: (name) => (name === 'core/writing' ? '/skills/core/writing/SKILL.md' : null),
       }).filter((i) => i.level === 'error')
       assert.deepEqual(errors, [])
+    })
+  })
+
+  it('rejects a playbook todo without a target', () => {
+    withPlaybookDir((dir) => {
+      writePlaybook(
+        dir,
+        'empty.yaml',
+        'name: empty\ndescription: empty\ntodos:\n  - type: playbook\n',
+      )
+
+      const errors = validatePlaybooks({
+        playbooksDir: dir,
+        modelsConfig: null,
+        resolveReference: () => null,
+        resolveSkill: () => null,
+      }).filter((i) => i.level === 'error')
+      assert.ok(errors.some((i) => i.message.includes('requires a playbook name')))
+    })
+  })
+
+  it('reports ambiguous playbook references by bare name across directories', () => {
+    withPlaybookDir((dir) => {
+      writePlaybook(dir, 'git/open.yaml', 'name: open\ndescription: git\n')
+      writePlaybook(dir, 'other/open.yaml', 'name: open\ndescription: other\n')
+      writePlaybook(dir, 'parent.yaml', 'name: parent\ndescription: parent\ntodos:\n  - type: playbook\n    playbook: open\n')
+
+      const errors = validatePlaybooks({
+        playbooksDir: dir,
+        modelsConfig: null,
+        resolveReference: () => null,
+        resolveSkill: () => null,
+      })
+        .filter((i) => i.level === 'error')
+        .map((i) => i.message)
+
+      assert.ok(errors.some((m) => m.includes('ambiguous playbook reference "open"')))
     })
   })
 

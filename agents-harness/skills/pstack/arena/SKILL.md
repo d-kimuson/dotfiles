@@ -9,10 +9,10 @@ description: "同一タスクに N 個の候補を並列投入し、最良のベ
 
 ## 参照原則
 
-- `../../references/principles/separate-before-serializing-shared-state.md`
-- `../../references/principles/laziness-protocol.md`
-- `../../references/principles/redesign-from-first-principles.md`
-- `../../references/principles/prove-it-works.md`
+- `~/.agents/references/principles/separate-before-serializing-shared-state.md`
+- `~/.agents/references/principles/laziness-protocol.md`
+- `~/.agents/references/principles/redesign-from-first-principles.md`
+- `~/.agents/references/principles/prove-it-works.md`
 
 ## 手順（タスクリスト）
 

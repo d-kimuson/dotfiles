@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { basename, extname, join } from 'node:path'
+import { basename, dirname, extname, join, relative } from 'node:path'
 import { PLAYBOOKS_DIR, SHARED_REFERENCES_DIR } from '../paths.ts'
 import { resolveSkillPath } from '../skills.ts'
 import { parseYaml, type YamlValue } from '../yaml.ts'
@@ -20,12 +20,14 @@ export type TodoItem =
     }
 
 export interface Playbook {
+  id: string
   name: string
   description: string
   references: string[]
   todos: TodoItem[]
   prompt: string
   filePath: string
+  file: string
 }
 
 export interface ResolvedReference {
@@ -52,8 +54,12 @@ function collectYamlFiles(dir: string): string[] {
   return results.sort()
 }
 
+export function resolvePlaybooksDir(opts: PlaybookDirOptions = {}): string {
+  return opts.playbooksDir ?? PLAYBOOKS_DIR
+}
+
 export function listPlaybookFiles(opts: PlaybookDirOptions = {}): string[] {
-  return collectYamlFiles(opts.playbooksDir ?? PLAYBOOKS_DIR)
+  return collectYamlFiles(resolvePlaybooksDir(opts))
 }
 
 function asRecord(val: YamlValue, label: string): Record<string, YamlValue> {
@@ -67,9 +73,21 @@ function optionalString(val: YamlValue | undefined): string | undefined {
   return typeof val === 'string' && val.trim().length > 0 ? val.trim() : undefined
 }
 
-export function parsePlaybookFile(filePath: string): Playbook {
+function relativePlaybookFile(filePath: string, rootDir: string): string {
+  return relative(rootDir, filePath).replace(/\\/g, '/')
+}
+
+function playbookId(filePath: string, rootDir: string): string {
+  return relativePlaybookFile(filePath, rootDir).replace(/\.(ya?ml)$/, '')
+}
+
+export function parsePlaybookFile(
+  filePath: string,
+  opts: PlaybookDirOptions = {},
+): Playbook {
   const raw = readFileSync(filePath, 'utf8')
   const parsed = asRecord(parseYaml(raw), filePath)
+  const rootDir = opts.playbooksDir ?? dirname(filePath)
 
   const name =
     typeof parsed.name === 'string' && parsed.name.trim()
@@ -121,25 +139,62 @@ export function parsePlaybookFile(filePath: string): Playbook {
   const prompt = typeof parsed.prompt === 'string' ? parsed.prompt.trim() : ''
 
   return {
+    id: playbookId(filePath, rootDir),
     name,
     description,
     references,
     todos,
     prompt,
     filePath,
+    file: relativePlaybookFile(filePath, rootDir),
   }
 }
 
 export function loadAllPlaybooks(opts: PlaybookDirOptions = {}): Playbook[] {
-  return listPlaybookFiles(opts).map((fp) => parsePlaybookFile(fp))
+  const playbooksDir = resolvePlaybooksDir(opts)
+  return listPlaybookFiles({ playbooksDir }).map((fp) =>
+    parsePlaybookFile(fp, { playbooksDir }),
+  )
+}
+
+export interface PlaybookLookup {
+  readonly playbook: Playbook | null
+  readonly ambiguous: readonly Playbook[]
+}
+
+function dirOf(id: string): string {
+  const slash = id.lastIndexOf('/')
+  return slash === -1 ? '' : id.slice(0, slash)
+}
+
+// id (playbook ディレクトリからの相対パス) を優先し、省略された参照は同じ階層、
+// それでもなければ一意な name に解決する。
+export function lookupPlaybook(
+  playbooks: readonly Playbook[],
+  ref: string,
+  fromId?: string,
+): PlaybookLookup {
+  const exact = playbooks.find((p) => p.id === ref)
+  if (exact) return { playbook: exact, ambiguous: [] }
+
+  if (fromId && !ref.includes('/')) {
+    const dir = dirOf(fromId)
+    if (dir) {
+      const sibling = playbooks.find((p) => p.id === `${dir}/${ref}`)
+      if (sibling) return { playbook: sibling, ambiguous: [] }
+    }
+  }
+
+  const byName = playbooks.filter((p) => p.name === ref)
+  if (byName.length === 1 && byName[0]) return { playbook: byName[0], ambiguous: [] }
+  return { playbook: null, ambiguous: byName }
 }
 
 export function loadPlaybookByName(
   name: string,
   opts: PlaybookDirOptions = {},
 ): Playbook | null {
-  const all = loadAllPlaybooks(opts)
-  return all.find((p) => p.name === name) ?? null
+  return lookupPlaybook(loadAllPlaybooks(opts), name).playbook
 }
 
 export function resolveReferencePath(refName: string): string | null {
