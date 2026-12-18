@@ -7,7 +7,7 @@ command: true
 
 # poteto-mode
 
-同梱スキルは `ah skills read pstack/<name>` で読む。原則は `~/.agents/references/principles/<name>.md` にある。
+スキルは `ah skills search` で探し `ah skills read <name|group/name>` で読む。原則は `~/.agents/references/principles/<name>.md` にある。
 
 ## セッションの開始
 
@@ -18,7 +18,7 @@ command: true
 
 - 判断に影響した原則の名前と、原則に従って変えた具体的な選択を返答に書く。引用できる原則は、現在のセッションで本文を読んだ原則に限る。
 - 最初の返答 → ユーザーの目的と、目的を満たす最小の変更を明示してから作業を進める。SubAgent のブリーフ、PR の `## Why`、最終報告も目的から書き始める。
-- Agent を起動するとき → `ah transport` の手順で起動する。ブリーフの 1 行目は「最初に `ah skills read pstack/poteto-mode` を読む」とする。子 Agent は poteto-mode を自動では読み込まないため、poteto-mode の規則はブリーフ経由でしか届かない。ブリーフの 2 行目以降は目的とタスクに絞る。子 Agent に Playbook を使わせる場合は、`ah playbooks use <name|id>` を実行する指示を加える。
+- Agent を起動するとき → `ah transport` の手順で起動する。ブリーフの 1 行目は「最初に `ah skills read workflow/poteto-mode` を読む」とする。子 Agent は poteto-mode を自動では読み込まないため、poteto-mode の規則はブリーフ経由でしか届かない。ブリーフの 2 行目以降は目的とタスクに絞る。子 Agent に Playbook を使わせる場合は、`ah playbooks use <name|id>` を実行する指示を加える。
 - 実行すれば決着がつく分岐 → 質問せず試作する。
 - コード → 先にデータ構造を決める。関数の境界をまたぐ変更 → **architect**。ファンアウト → **swarm**。案の比較 → **arena**。意見が割れる設計 → **interrogate**。
 - 文章（返答、ドキュメント、PR の説明、コミットメッセージ） → **core/writing**。
