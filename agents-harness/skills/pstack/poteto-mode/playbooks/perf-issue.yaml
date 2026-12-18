@@ -18,13 +18,10 @@ todos:
     role: worker
     worktree: false
     content: |
-      トレースから修正計画を立て、具体的なスコープを指定して同一ワークスペースの SubAgent へ実装を委譲する。
-      差分をレビューして修正後トレースを取得する（principles/sequence-verifiable-units に従い、
-      各試行を検証してから次へ進む）。
+      トレースから修正計画を立て、具体的なスコープを指定して同一ワークスペースの SubAgent へ実装を委譲する。差分をレビューして修正後トレースを取得する（principles/sequence-verifiable-units に従い、各試行を検証してから次へ進む）。
   - type: plain
     content: |
-      取得したアーティファクトをパース・比較する（JSON から sqlite への変換、差分比較）。「判定不能」
-      や別サーフェスでの確認は合格とみなさずフラグを立てる。
+      取得したアーティファクトをパース・比較する（JSON から sqlite への変換、差分比較）。「判定不能」や別サーフェスでの確認は合格とみなさずフラグを立てる。
   - type: plain
     content: |
       計測結果を PR に引用する。

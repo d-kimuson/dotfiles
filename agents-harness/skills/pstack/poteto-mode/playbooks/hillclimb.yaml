@@ -1,0 +1,63 @@
+name: hillclimb
+description: "凍結した計測ハーネスと意思決定ログを用いて仮説を 1 つずつ反復検証し、指標を継続的に改善して PR を作成する"
+references:
+  - principles/prove-it-works
+  - principles/build-the-lever
+  - principles/guard-the-context-window
+  - principles/separate-before-serializing-shared-state
+  - principles/sequence-verifiable-units
+  - principles/laziness-protocol
+todos:
+  - type: plain
+    content: |
+      指標を選ぶ前にワークロードとアーキテクチャを根拠付ける。対象をトレースし、結果を動かし得る現実的なワークロード次元（データサイズ、履歴、状態、並行度）を挙げ、ユーザーの不満を再現するケースを選ぶ（再現ケースがなければ hillclimb ではなく再現の修正を行う）。その後、単一の指標、改善方向、およびチェック可能な停止条件（目標値と試行回数の下限の組み合わせ）を確定する。
+  - type: plain
+    content: |
+      計測ハーネスを構築し、感度を証明してから凍結する（principles/build-the-lever）。対照的な現実的ワークロードを実行して対象ケースが症状を再現し易しいケースと期待通り分離することを確認する。エラー数と処理量も出力させ、ノイズを超えるサンプル数（単発ではなく N 回の中央値）で 1 つの再現可能コマンドから指標が出る状態で凍結する。変更前にベースライン指標とリグレッションゲートのグリーン実行を記録する。
+  - type: skill
+    skill: benchmark-checklist
+  - type: skill
+    skill: show-me-your-work
+  - type: plain
+    content: |
+      ステップ 1 のアーキテクチャモデルに基づいて具体的なメカニズムを指す仮説を立てる。パフォーマンス指標の場合は `perf-issue` Playbook のパフォーマンスマントラの順序のみを借りる（停止ルールは借りない）。
+  - type: agent
+    role: worker
+    worktree: false
+    content: |
+      1 イテレーション 1 仮説でループを回す。狭いスコープで同一ワークスペースの SubAgent へ変更を委譲し、凍結ハーネスで前後計測とリグレッションゲートを実行する。ノイズを超える改善かつゲート通過時のみ採用して変更ファイルのみ明示的にコミット（`git add <files>`、`-A` 禁止）、それ以外は完全リバートし、採否にかかわらず `decision.tsv` に記録する。
+  - type: agent
+    role: worker
+    worktree: true
+    when: "複数の独立仮説を並列検証する場合"
+    content: |
+      独立した各仮説を worktree 分離の IndependentAgent へ並列ファンアウトし、凍結ハーネスとリグレッションゲートで採否を検証する。
+  - type: plain
+    content: |
+      最初のプラトーを突破する。連続リジェクトで停滞した場合は、カテゴリ転換、惜しかった案の組み合わせ、ソース再読、より抜本的なアプローチを試してから頭打ちと判断する。
+  - type: plain
+    content: |
+      停止条件を満たしたか、残るアイデアがコストに見合わない微小な改善のみになった時点で停止する。
+  - type: playbook
+    playbook: opening-a-pr
+prompt: |
+  指標と実験の整合性を所有する。監督とレビューを担い、各試行の実装は委譲する。1 つの計測可能な対象を目標に向けて継続的・反復的に改善するためのループであり、単発修正は `bug-fix` または `perf-issue` を用いる。
+
+  ## コア規律
+  - 1 変更、1 計測、採用またはリバート。未検証の変更を積み上げない。
+  - コード閲覧だけで改善を主張しない（principles/prove-it-works）。
+  - 停止条件は「ベースライン比 50% 以上改善かつ 10 イテレーション以上」のように、幸運な早期達成で終わらない下限を必ず組み合わせる。ユーザーから数値指定があればそれを用い、なければ合意する。
+  - 仮説は「何かをメモ化する」ではなく「初回描画をブロックしているため X を起動パスから遅延させる」のように具体的なメカニズムを名指す。
+  - 意思決定ログ（`decision.tsv`、gitignore 対象でツリー外に保つ）は各試行 1 行（id, hypothesis, change, before, after, delta, tests, verdict [kept/reverted], note）とし、各試行の前に必ず読む。
+
+  ## ループ運用と制約
+  - 各変更は `models.json` の `worker` ロールを用いて委譲し、自身はコードを書くのではなく監督と差分レビューに徹する（principles/guard-the-context-window）。
+  - 独立した仮説を並列実行する場合は worktree 分離の IndependentAgent を使う（principles/separate-before-serializing-shared-state）。
+  - 「役立つかもしれない」程度の微調整は残さない。各イテレーションは検証で終えてから次へ進む（principles/sequence-verifiable-units）。
+  - 無人実行する場合は `autonomous-run` Playbook の起床メカニズムのみを借り、その停止ルールは借りない。
+  - 正確性と単純さは数値より優先する。振る舞いを壊す改善はリバートし、数値を維持する単純化は採用する（principles/laziness-protocol）。
+  - 停止条件を緩めて達成扱いしない。低コストの未試行仮説が残っているうちは止めない。行き詰まったら空回りせず表面化する。
+  - `opening-a-pr` は採用したコミットをランド順にスタックして実行する。
+
+  ## 応答形式
+  - 指標と目標、ベースラインから最終値と変化率、実行イテレーション数（採用 vs リバート）、採用した各修正の 1 行要約、`decision.tsv` のパス、さらに進めるなら次に試す最有力案を報告する。
