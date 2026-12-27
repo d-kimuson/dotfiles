@@ -11,6 +11,7 @@ export LITELLM_PORT="8082"
 export CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR=true
 export CLAUDE_CODE_DISABLE_AUTO_MEMORY=1
 export CLAUDE_CODE_DISABLE_1M_CONTEXT=1
+export CLAUDE_CODE_EXPERIMENTAL_MCP_EVENTS=1
 export MCP_TIMEOUT=120000
 
 # 自己更新は npm i -g で ~/.npm-global に入り mise をシャドウする (docs/tool-management.md)
