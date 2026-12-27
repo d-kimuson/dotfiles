@@ -15,6 +15,7 @@ export MCP_TIMEOUT=120000
 
 # 自己更新は npm i -g で ~/.npm-global に入り mise をシャドウする (docs/tool-management.md)
 export DISABLE_AUTOUPDATER=1
+export DISABLE_UPDATES=1
 export COMMANDCODE_SKIP_UPDATES=1
 
 export PNPM_HOME="$HOME/Library/pnpm"
