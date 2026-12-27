@@ -65,6 +65,22 @@ let
     mkdir -p "$out"
     tic -x -o "$out" ${./ghostty.terminfo}
   '';
+
+  # nixpkgs の gfxstream は macOS の clang 23 で incompatible pointer エラーになり、
+  # colima のビルドが失敗する。修正が取り込まれるまでパッチを当てる。
+  # https://github.com/NixOS/nixpkgs/issues/607201
+  pkgsWithGfxstreamFix =
+    if pkgs.stdenv.hostPlatform.isDarwin then
+      pkgs.extend (final: prev: {
+        gfxstream = prev.gfxstream.overrideAttrs (old: {
+          postPatch = old.postPatch + ''
+            substituteInPlace host/gl/glestranslator/EGL/MacNative.m \
+              --replace-fail 'IOSurfaceRef* surface = (IOSurfaceRef*)iosurface;' 'IOSurfaceRef surface = (IOSurfaceRef)iosurface;'
+          '';
+        });
+      })
+    else
+      pkgs;
 in
 {
   home.username = "{{ .chezmoi.username }}";
@@ -83,7 +99,7 @@ in
     pkgs.mise
     pkgsStable.direnv
     pkgs.starship
-    pkgs.colima
+    pkgsWithGfxstreamFix.colima
     pkgs.docker
     pkgs.docker-compose
     pkgs.pnpm
