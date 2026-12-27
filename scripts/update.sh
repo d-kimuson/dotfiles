@@ -64,7 +64,7 @@ echo "=== dotfiles update ==="
 
 ensure_nix_available
 collect_nix_garbage
-chezmoi apply 2>/dev/null || true
+chezmoi apply --no-tty --keep-going
 update_flake
 remove_migrated_profile_packages
 
