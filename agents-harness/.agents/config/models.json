@@ -27,7 +27,8 @@
         "description": "単一で汎用タスクをこなせるバランスの良い主力モデル",
         "candidates": [
           "claude-code:claude-opus-5-5:medium",
-          "antigravity:gemini-4-neon:medium"
+          "antigravity:gemini-4-neon:medium",
+          "lazydsh:fireworks/deepseek-v4p1-flash-1214-ultrafast:high"
         ]
       },
       "cheap-worker": {
@@ -37,7 +38,8 @@
           "command-code:deepseek/deepseek-v4.1-flash-fast:high",
           "pi:opencode-go/muse-ember-1.1-free:high",
           "command-code:meta/muse-ember-1.1:free:high",
-          "claude-code:sonnet:medium"
+          "claude-code:sonnet:medium",
+          "lazydsh:fireworks/deepseek-v4p1-flash-1214-ultrafast:high"
         ]
       },
       "scout": {
@@ -48,7 +50,8 @@
           "pi:opencode-go/muse-ember-1.1-free:low",
           "command-code:meta/muse-ember-1.1:free:low",
           "pi:openai-codex/gpt-6-luna:low",
-          "claude-code:claude-haiku-5-5:low"
+          "claude-code:claude-haiku-5-5:low",
+          "lazydsh:fireworks/deepseek-v4p1-flash-1214-ultrafast:low"
         ]
       }
     },

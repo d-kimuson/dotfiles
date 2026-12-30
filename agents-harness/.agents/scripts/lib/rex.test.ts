@@ -146,6 +146,17 @@ describe('rex runtime adapters', () => {
       'model_reasoning_effort=xhigh',
       'work',
     ])
+
+    const lazydsh = parseCandidate('lazydsh:fireworks/deepseek-v4p1-flash-1214-ultrafast:high')
+    assert.deepEqual(launchArgv(lazydsh, { brief: 'work' }), [
+      `${process.env.HOME}/.local/bin/lazydsh`,
+      '--provider',
+      'fireworks',
+      '--model',
+      'deepseek-v4p1-flash-1214-ultrafast',
+      '--effort',
+      'high',
+    ])
   })
 
   it('builds resume commands with provider session ids', () => {
@@ -167,6 +178,13 @@ describe('rex runtime adapters', () => {
     assert.deepEqual(
       resumeArgv({ runtime: 'codex', model: 'gpt-6.1-terra', effort: 'high', providerSessionId: 'sid' }),
       ['codex', 'resume', 'sid', '--model', 'gpt-6.1-terra', '-c', 'model_reasoning_effort=high'],
+    )
+    assert.deepEqual(
+      resumeArgv(
+        { runtime: 'lazydsh', model: 'fireworks/deepseek-v4p1-flash-1214-ultrafast', effort: 'high', providerSessionId: 'sid' },
+        { brief: 'again' },
+      ),
+      [`${process.env.HOME}/.local/bin/lazydsh`, '--resume', 'sid', '--provider', 'fireworks', '--model', 'deepseek-v4p1-flash-1214-ultrafast', '--effort', 'high'],
     )
   })
 })

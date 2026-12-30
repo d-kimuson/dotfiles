@@ -1,4 +1,6 @@
-export const RUNTIMES = ['claude-code', 'pi', 'command-code', 'antigravity', 'codex'] as const
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+export const RUNTIMES = ['claude-code', 'pi', 'command-code', 'antigravity', 'codex', 'lazydsh'] as const
 export type Runtime = (typeof RUNTIMES)[number]
 
 const KNOWN_EFFORTS = new Set(['none', 'off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'])
@@ -44,7 +46,7 @@ export function parseCandidate(spec: string): ParsedCandidate {
 export function normalizeEffort(runtime: Runtime, model: string, effort: string | null): string | null {
   if (effort === null || effort === '') return null
   if (effort === 'none') {
-    if (runtime === 'claude-code' || runtime === 'codex') return null
+    if (runtime === 'claude-code' || runtime === 'codex' || runtime === 'lazydsh') return null
     if (runtime === 'pi' || runtime === 'command-code') return 'off'
     return 'none'
   }
@@ -100,7 +102,31 @@ export function launchArgv(
       argv.push(opts.brief)
       return argv
     }
+    case 'lazydsh': {
+      const { provider, model } = splitProviderModel(candidate.model)
+      // The wrapper exports the Nexus key and loads the Nexus DSH patches;
+      // resolve it explicitly because the shell PATH can put mise's bin first.
+      const argv = [lazydshBinary()]
+      if (provider) argv.push('--provider', provider)
+      argv.push('--model', model)
+      if (effort) argv.push('--effort', effort)
+      return argv
+    }
   }
+}
+
+export function needsBriefSubmission(runtime: Runtime): boolean {
+  return runtime === 'lazydsh'
+}
+
+function lazydshBinary(): string {
+  return join(homedir(), '.local', 'bin', 'lazydsh')
+}
+
+function splitProviderModel(spec: string): { provider: string; model: string } {
+  const slash = spec.indexOf('/')
+  if (slash <= 0 || slash === spec.length - 1) return { provider: '', model: spec }
+  return { provider: spec.slice(0, slash), model: spec.slice(slash + 1) }
 }
 
 export function resumeArgv(record: RuntimeRecord, opts: { brief?: string } = {}): string[] {
@@ -136,6 +162,14 @@ export function resumeArgv(record: RuntimeRecord, opts: { brief?: string } = {})
       const argv = ['codex', 'resume', sessionId, '--model', record.model]
       if (effort) argv.push('-c', `model_reasoning_effort=${effort}`)
       if (brief) argv.push(brief)
+      return argv
+    }
+    case 'lazydsh': {
+      const { provider, model } = splitProviderModel(record.model)
+      const argv = [lazydshBinary(), '--resume', sessionId]
+      if (provider) argv.push('--provider', provider)
+      argv.push('--model', model)
+      if (effort) argv.push('--effort', effort)
       return argv
     }
   }

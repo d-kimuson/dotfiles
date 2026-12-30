@@ -16,6 +16,10 @@ describe('models & environment filtering', () => {
     )
     assert.equal(providerOfCandidate('antigravity:gemini-4-neon:medium'), 'antigravity')
     assert.equal(providerOfCandidate('codex:gpt-6.1-terra:high'), 'openai-codex')
+    assert.equal(
+      providerOfCandidate('lazydsh:fireworks/deepseek-v4p1-flash-1214-ultrafast:high'),
+      'fireworks',
+    )
   })
 
   it('fills keys missing from providers.local.json with the legacy state providers.json', () => {

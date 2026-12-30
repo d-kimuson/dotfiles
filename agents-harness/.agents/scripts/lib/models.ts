@@ -54,6 +54,7 @@ export const KNOWN_CLIS: Record<string, string> = {
   antigravity: 'agy',
   pi: 'pi',
   'command-code': 'command-code',
+  lazydsh: 'lazydsh',
   orca: 'orca',
   rex: 'rex',
 }
@@ -89,7 +90,7 @@ export function providerOfCandidate(spec: string): string | null {
   if (runtime === 'codex') {
     return 'openai-codex'
   }
-  if (runtime === 'pi') {
+  if (runtime === 'pi' || runtime === 'lazydsh') {
     const slash = model.indexOf('/')
     if (slash <= 0) return null
     return model.slice(0, slash)

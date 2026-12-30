@@ -16,6 +16,7 @@ import {
 } from './rex.ts'
 import {
   launchArgv,
+  needsBriefSubmission,
   normalizeEffort,
   parseCandidate,
   resumeArgv,
@@ -369,6 +370,38 @@ async function waitForBlock(sessionId: string, blockId: string): Promise<boolean
   return process !== null && process.last_exit === null
 }
 
+async function submitBriefViaTerminal(
+  sessionId: string,
+  blockId: string,
+  brief: string,
+  model: string,
+): Promise<void> {
+  const needle = model.split('/').pop() ?? model
+  const markers = [needle, needle.split('-').slice(0, 3).join('-')].filter(Boolean)
+  let sawFirstPaint = false
+  for (let attempt = 0; attempt < 80; attempt++) {
+    try {
+      const screen = captureBlock(sessionId, blockId, 'text')
+      if (markers.some((marker) => screen.includes(marker))) {
+        sawFirstPaint = true
+        break
+      }
+    } catch {
+      // The block may not be capturable yet; keep polling until the deadline.
+    }
+    await sleep(250)
+  }
+  if (!sawFirstPaint) throw new Error('lazydsh TUI did not paint')
+  // The status row paints before the initial connect finishes, and the
+  // transcript may be too short to show the post-connect credential line.
+  await sleep(5000)
+  const res = runRex(['send', '--submit', '-s', sessionId, '-b', blockId], { input: brief })
+  if (res.status !== 0) {
+    const detail = (res.stderr || res.stdout).trim()
+    throw new Error(detail || `rex send exited with status ${res.status}`)
+  }
+}
+
 function runtimeEnvironment(base: Record<string, string>): Record<string, string> {
   return process.env.PATH ? { ...base, PATH: process.env.PATH } : base
 }
@@ -529,6 +562,19 @@ async function cmdLaunch(args: string[]): Promise<number> {
             }
             errors.push(`${candidate.spec}: block exited during startup`)
             continue
+          }
+          if (needsBriefSubmission(candidate.runtime)) {
+            try {
+              await submitBriefViaTerminal(sessionId, created.blockId, brief, candidate.model)
+            } catch (err) {
+              try {
+                closeBlock(sessionId, created.blockId)
+              } catch {
+                // The block may already be gone.
+              }
+              errors.push(`${candidate.spec}: ${err instanceof Error ? err.message : String(err)}`)
+              continue
+            }
           }
           const now = new Date().toISOString()
           const record: RexAgentRecord = {
@@ -801,6 +847,9 @@ async function cmdResume(args: string[]): Promise<number> {
         // A block that exited during startup may already be gone.
       }
       throw new Error(`Resumed ${record.runtime} agent exited during startup`)
+    }
+    if (brief && needsBriefSubmission(record.runtime)) {
+      await submitBriefViaTerminal(record.sessionId, created.blockId, brief, record.model)
     }
     const now = new Date().toISOString()
     record.windowId = created.windowId
