@@ -211,8 +211,9 @@ DeepSeek を Fireworks の Ultra-fast で使うと、長い文脈で thinking �
 ### lazydsh (Nexus の Fireworks モデルを 1214 / 1214-ultrafast で使う)
 
 DeepSeek Harness の TUI `lazydsh` は mise の `npm:lazydsh` で入れる (`allow_low_downloads = true` が必要)。
-`~/.local/bin/lazydsh` のラッパーが `nexus key export` のキーを `FIREWORKS_API_KEY` に渡し、`~/.config/lazydsh/nexus-patch.yml` を `--patch` で読み込む。
+`~/.local/bin/lazydsh` のラッパーが `nexus key export` のキーを `FIREWORKS_API_KEY` に渡し、`~/.config/lazydsh/nexus-patch.yml` と `~/.config/lazydsh/prompts-patch.yml` を `--patch` で読み込む。
 この patch は `nexus deepseek on` が書く `~/.dsh/nexus/profiles/nexus/cordis.patch.yml` から作った Fireworks provider 設定で、`apiKeyEnv` を外し、1214 / 1214-ultrafast の行に `reasoningEfforts` (`off`/`low`/`medium`/`high`) を追加している (Nexus の DSH ランタイムは official dsh 専用のため、lazydsh はこの patch で Nexus のモデルカタログだけを再利用する)。
+`prompts-patch.yml` は `prompts-plugin.mjs` を読み込み、Pi のプロンプトテンプレート (`~/.pi/agent/prompts/*.md`、`<cwd>/.pi/prompts/*.md`、`<cwd>/.agents/prompts/*.md`) を lazydsh のスラッシュコマンドとして登録する。`$ARGUMENTS` / `$1` などの引数展開は Pi と同じ。
 既定の選択は `~/.dsh/lazydsh-model.json` に保存される。Nexus のカタログ更新に追従する必要がある場合は patch を作り直す。
 
 lazydsh 本体の TUI ステータス行は `scripts/patch-lazydsh-statusline.mjs` でパッチし、context バー (`🧠`)・速度 (`⚡`)・累計 token (`↑`/`↓`/`R`)・cache hit (`CH`) を provider/model/dir の行の上に表示する。lazydsh を更新したら再実行する。

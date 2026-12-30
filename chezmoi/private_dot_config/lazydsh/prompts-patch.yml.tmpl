@@ -1,0 +1,6 @@
+---
+# Loads the lazydsh-prompts plugin, which registers ~/.pi/agent/prompts/*.md,
+# <cwd>/.pi/prompts/*.md, and <cwd>/.agents/prompts/*.md as slash commands in lazydsh.
+- insert:
+    - id: lazydsh-prompts
+      name: "{{ .chezmoi.homeDir }}/.config/lazydsh/prompts-plugin.mjs"

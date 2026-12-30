@@ -4,9 +4,12 @@
 # provider). The key is read fresh because Nexus rotates it.
 set -euo pipefail
 
-patch="${XDG_CONFIG_HOME:-$HOME/.config}/lazydsh/nexus-patch.yml"
+config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/lazydsh"
 if key="$(nexus key export 2>/dev/null)" && [ -n "$key" ]; then
   export FIREWORKS_API_KEY="$key"
 fi
 
-exec "$HOME/.local/share/mise/shims/lazydsh" --patch "$patch" "$@"
+exec "$HOME/.local/share/mise/shims/lazydsh" \
+  --patch "$config_dir/nexus-patch.yml" \
+  --patch "$config_dir/prompts-patch.yml" \
+  "$@"
