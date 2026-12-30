@@ -57,4 +57,5 @@ ah rex remove <agent-id> [--worktree] [--json]
 ```
 
 - `stop` は Block を閉じる（state と worktree は残る）。`resume` は記録済み provider session id で新しい Block を作る
+- 親は agent の完了報告を受けて成果 (commit の push、PR の merge、報告の内容) を確かめたら、その agent を `stop` してから `remove` する。IndependentAgent は `remove --worktree` で worktree も消す。終わった agent を残さない
 - `remove --worktree` は worktree を削除し、branch `ah/<name>` は残す。不要なら `git branch -d ah/<name>`
