@@ -169,6 +169,10 @@ node internal/src/cli.ts pi-agent deliver
 npx vitest run internal/src/pi-agent/deliver.test.ts
 ```
 
+Nexus (`nexus pi on`) は `~/.pi/agent/settings.json` の `defaultProvider` / `defaultModel` を `fireworks` / `auto` に上書きし、`enabledModels` に `fireworks/**` を足す。
+`nexus pi on` を実行した後は `node internal/src/cli.ts pi-agent deliver` を再実行して、`model-profiles.json` の既定モデルと scoped を戻す。
+`nexus pi on` が書く `fireworks` provider のモデルは `~/.pi/agent/models.json` に残る。
+
 ### MCP
 
 Pi の MCP は組み込みの `builtin:mcp` を使う。`pi-mcp-adapter` は入れない。
@@ -195,6 +199,23 @@ pi extension `chezmoi/private_dot_pi/private_agent/extensions/self-compact.ts`
 compact に失敗したときは、理由を `resume` の前に付けて送る。
 print・json モードでは実行が終わるとプロセスも終わり、`resume` を続けられないため、ツールは予約を断る。
 変更時は `npx vitest run internal/src/pi-agent/self-compact.test.ts` を実行する。
+
+### loop-guard (反復ループの中断)
+
+pi extension `chezmoi/private_dot_pi/private_agent/extensions/loop-guard.ts`
+(→ `~/.pi/agent/extensions/loop-guard.ts`) は、ストリーミング中の text / thinking の末尾が周期的な反復 (例: `< < < ...`、同じ文の数百回の繰り返し) になったら `ctx.abort()` で応答を止める。
+DeepSeek を Fireworks の Ultra-fast で使うと、長い文脈で thinking や text が反復に退化し、`maxTokens` まで出力してしまうことがある。
+検出は末尾 4000 字だけを見て、周期 1〜400 字・12 回以上・800 字以上の反復を対象にする。
+変更時は `npx vitest run internal/src/pi-agent/loop-guard.test.ts` を実行する。
+
+### lazydsh (Nexus の Fireworks モデルを 1214 / 1214-ultrafast で使う)
+
+DeepSeek Harness の TUI `lazydsh` は mise の `npm:lazydsh` で入れる (`allow_low_downloads = true` が必要)。
+`~/.local/bin/lazydsh` のラッパーが `nexus key export` のキーを `FIREWORKS_API_KEY` に渡し、`~/.config/lazydsh/nexus-patch.yml` を `--patch` で読み込む。
+この patch は `nexus deepseek on` が書く `~/.dsh/nexus/profiles/nexus/cordis.patch.yml` から作った Fireworks provider 設定で、`apiKeyEnv` を外し、1214 / 1214-ultrafast の行に `reasoningEfforts` (`off`/`low`/`medium`/`high`) を追加している (Nexus の DSH ランタイムは official dsh 専用のため、lazydsh はこの patch で Nexus のモデルカタログだけを再利用する)。
+既定の選択は `~/.dsh/lazydsh-model.json` に保存される。Nexus のカタログ更新に追従する必要がある場合は patch を作り直す。
+
+lazydsh 本体の TUI ステータス行は `scripts/patch-lazydsh-statusline.mjs` でパッチし、context バー (`🧠`)・速度 (`⚡`)・累計 token (`↑`/`↓`/`R`)・cache hit (`CH`) を provider/model/dir の行の上に表示する。lazydsh を更新したら再実行する。
 
 ## 設定変更の反映
 

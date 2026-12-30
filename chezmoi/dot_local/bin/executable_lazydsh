@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Runs the mise-installed lazydsh with the Nexus Fireworks key and the Nexus
+# DSH patch (adds the 1214 / 1214-ultrafast routers to lazydsh's fireworks
+# provider). The key is read fresh because Nexus rotates it.
+set -euo pipefail
+
+patch="${XDG_CONFIG_HOME:-$HOME/.config}/lazydsh/nexus-patch.yml"
+if key="$(nexus key export 2>/dev/null)" && [ -n "$key" ]; then
+  export FIREWORKS_API_KEY="$key"
+fi
+
+exec "$HOME/.local/share/mise/shims/lazydsh" --patch "$patch" "$@"
