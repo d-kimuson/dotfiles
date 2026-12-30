@@ -45,6 +45,9 @@ ah rex inbox --wait 30m --json                              # recipient は AH_R
 
 `--wait` の既定タイムアウトは 5 分。
 
+- 親は agent を起動したら、完了報告を受けるまで `ah rex inbox --wait <作業の見込みより長い時間>` を常に 1 本待機させる。ターンを終える前にも、待機が動いていることを確かめる。Claude Code では Bash の `run_in_background` で走らせると、報告が届いた時点で親のセッションが起きる。受信したら内容をすぐユーザーに伝え、まだ報告していない agent が残っていれば待機を張り直す
+- `ah rex wait` は Block のプロセスが終わるのを待つ。対話型の agent は報告の後も終わらないので、完了報告の待機には使わない
+
 ## 終了・再開
 
 ```bash

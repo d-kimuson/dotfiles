@@ -7,7 +7,9 @@ import assert from 'node:assert/strict'
 import {
   collectWantedBlocks,
   isMissingSessionError,
+  LAUNCH_NEXT_STEP,
   parseDurationMs,
+  printAgent,
   selectRecordsForList,
   type BlockStates,
 } from './rex/cli.ts'
@@ -464,5 +466,36 @@ describe('rex worktree and layout', () => {
         },
       },
     })
+  })
+})
+
+describe('printAgent', () => {
+  const record = makeRecord({})
+  const states: BlockStates = { running: new Map(), present: new Map() }
+
+  function capture(fn: () => void): string {
+    const original = console.log
+    const lines: string[] = []
+    console.log = (...args: unknown[]) => { lines.push(args.join(' ')) }
+    try {
+      fn()
+    } finally {
+      console.log = original
+    }
+    return lines.join('\n')
+  }
+
+  it('adds the next step after launch in text and JSON output', () => {
+    assert.match(LAUNCH_NEXT_STEP, /ah rex inbox --wait/)
+    const text = capture(() => printAgent(record, states, false, LAUNCH_NEXT_STEP))
+    assert.ok(text.endsWith(`next_step: ${LAUNCH_NEXT_STEP}`))
+    const json = JSON.parse(capture(() => printAgent(record, states, true, LAUNCH_NEXT_STEP)))
+    assert.equal(json.next_step, LAUNCH_NEXT_STEP)
+    assert.equal(json.agent_id, record.agentId)
+  })
+
+  it('omits the next step for other commands', () => {
+    assert.doesNotMatch(capture(() => printAgent(record, states, false)), /next_step/)
+    assert.equal('next_step' in JSON.parse(capture(() => printAgent(record, states, true))), false)
   })
 })

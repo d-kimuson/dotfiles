@@ -299,10 +299,13 @@ function decoratedRecord(record: RexAgentRecord, states: BlockStates): Record<st
   }
 }
 
-function printAgent(record: RexAgentRecord, states: BlockStates, asJson: boolean): void {
+export const LAUNCH_NEXT_STEP =
+  'Until the agent reports completion, keep `ah rex inbox --wait <longer than the expected work time>` running in the background. `ah rex wait` waits for the Block process to exit and does not wait for the report.'
+
+export function printAgent(record: RexAgentRecord, states: BlockStates, asJson: boolean, nextStep?: string): void {
   const out = decoratedRecord(record, states)
   if (asJson) {
-    console.log(JSON.stringify(out, null, 2))
+    console.log(JSON.stringify(nextStep ? { ...out, next_step: nextStep } : out, null, 2))
     return
   }
   const worktree = record.worktree
@@ -320,6 +323,7 @@ function printAgent(record: RexAgentRecord, states: BlockStates, asJson: boolean
   console.log(`worktree: ${worktree ? `${worktree.path} (${worktree.branch}, ${worktree.base})` : '-'}`)
   console.log(`provider_session_id: ${record.providerSessionId ?? '-'}`)
   console.log(`resume_command: ${String(out.resume_command ?? '-')}`)
+  if (nextStep) console.log(`next_step: ${nextStep}`)
 }
 
 function resolveMainBlockId(sessionId: string, selector: string): string {
@@ -553,7 +557,7 @@ async function cmdLaunch(args: string[]): Promise<number> {
           }
           saveAgentRecord(record)
           const states = fetchBlockStates([record])
-          printAgent(record, states, asJson)
+          printAgent(record, states, asJson, LAUNCH_NEXT_STEP)
           return 0
         } catch (err) {
           errors.push(`${candidate.spec}: ${err instanceof Error ? err.message : String(err)}`)
