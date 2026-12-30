@@ -2,7 +2,7 @@
 
 ## 目的
 
-OpenCode Go、Codex、Z.ai GLM Coding Plan、Grok の subscription quota を定点観測し、Pi が記録する token usage とモデル単価から **API retail equivalent** と **quota equivalent** を比較する。
+OpenCode Go、Codex、Z.ai GLM Coding Plan、Grok、Nexus の subscription quota を定点観測し、Pi が記録する token usage とモデル単価から **API retail equivalent** と **quota equivalent** を比較する。
 
 非公開の quota 枠を直接「契約枠」と断定しない。複数の同一 reset window 内で、quota 使用率差分と `quotaEquivalentCostUsd` を突合して得る値を *effective quota budget* と呼ぶ。
 

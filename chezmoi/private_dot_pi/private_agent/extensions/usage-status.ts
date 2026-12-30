@@ -38,6 +38,7 @@
  * A browser-like User-Agent is required (Cloudflare / WAF).
  */
 
+import { createHash } from "node:crypto";
 import { appendFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -54,6 +55,7 @@ const SUBSCRIPTION_STATE_NAMES: Readonly<Record<string, string>> = {
 	"openai-codex": "codex",
 	zai: "zai",
 	xai: "xai",
+	nexus: "nexus",
 };
 
 const BROWSER_USER_AGENT =
@@ -97,6 +99,12 @@ const GROK_REFRESH_SKEW_MS = 5 * 60 * 1000;
 const GROK_DEFAULT_TOKEN_LIFETIME_SECONDS = 3600;
 const GROK_WEEKLY_WINDOW_SECONDS = 7 * 24 * 60 * 60;
 const GROK_MONTHLY_WINDOW_SECONDS = 30 * 24 * 60 * 60;
+
+// --- Nexus plan usage ---
+const NEXUS_GATEWAY_URL = "https://api.fireworks.ai";
+const NEXUS_USER_NAME_RE = /^accounts\/[^/\s]+\/users\/[^/\s]+$/;
+const NEXUS_ROLLING_WINDOW_SECONDS = 5 * 60 * 60;
+const NEXUS_MONTHLY_WINDOW_SECONDS = 30 * 24 * 60 * 60;
 
 // --- Types ---
 
@@ -163,6 +171,15 @@ type GrokUsage = {
 	resetAtMs: number | null;
 	windowSeconds: number;
 	level?: string;
+};
+
+type NexusAuth = { key: string; userName: string };
+
+type NexusWindow = { percent: number; resetAtMs: number | null; windowSeconds: number };
+
+type NexusUsage = {
+	rolling: NexusWindow | null;
+	monthly: NexusWindow | null;
 };
 
 type QuotaObservationWindow = {
@@ -318,6 +335,93 @@ async function resolveXaiAuth(): Promise<XaiAuthRecord | null> {
 		if (record) return record;
 	}
 	return null;
+}
+
+function nexusKeyFingerprint(key: string): string {
+	return createHash("sha256").update(key.trim()).digest("hex");
+}
+
+/** Fireworks API key Nexus wrote into pi's auth store. */
+async function resolveNexusKey(): Promise<string | null> {
+	const data = await readJson(join(homedir(), ".pi", "agent", "auth.json"));
+	if (!data) return null;
+	const key = extractKey(data["fireworks"]);
+	return key && key.startsWith("fw_") ? key : null;
+}
+
+/**
+ * The key's `accounts/{account}/users/{user}` resource. Nexus's own sign-in
+ * record (~/.nexus/minted-key.json) names it; when that record is missing or
+ * belongs to another key, look it up through the gateway.
+ */
+async function resolveNexusUserName(key: string): Promise<string | null> {
+	const minted = await readJson(join(homedir(), ".nexus", "minted-key.json"));
+	const mintedUserName = typeof minted?.userName === "string" ? minted.userName.trim() : "";
+	const mintedFingerprint = typeof minted?.keyFingerprint === "string" ? minted.keyFingerprint : "";
+	if (NEXUS_USER_NAME_RE.test(mintedUserName) && (!mintedFingerprint || mintedFingerprint === nexusKeyFingerprint(key))) {
+		return mintedUserName;
+	}
+	try {
+		const verified = await fetch(`${NEXUS_GATEWAY_URL}/verifyApiKey`, {
+			headers: { Authorization: `Bearer ${key}` },
+		});
+		if (!verified.ok) return null;
+		const accountId = (verified.headers.get("x-fireworks-account-id") ?? "").trim().replace(/^accounts\//, "");
+		const email = (verified.headers.get("x-fireworks-developer-email") ?? "").trim();
+		if (!accountId) return null;
+		const body = (await fetchJson(`${NEXUS_GATEWAY_URL}/v1/accounts/${encodeURIComponent(accountId)}/users`, {
+			Authorization: `Bearer ${key}`,
+			Accept: "application/json",
+		})) as { users?: Array<{ name?: string; email?: string }> };
+		const users = Array.isArray(body.users) ? body.users : [];
+		const matched = users.find((user) => email !== "" && user.email === email) ?? (users.length === 1 ? users[0] : undefined);
+		return matched?.name && NEXUS_USER_NAME_RE.test(matched.name) ? matched.name : null;
+	} catch {
+		return null;
+	}
+}
+
+async function resolveNexusAuth(): Promise<NexusAuth | null> {
+	const key = await resolveNexusKey();
+	if (!key) return null;
+	const userName = await resolveNexusUserName(key);
+	return userName ? { key, userName } : null;
+}
+
+const parseNexusWindow = (value: unknown, defaultWindowSeconds: number): NexusWindow | null => {
+	if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+	const record = value as Record<string, unknown>;
+	if (typeof record.usedPercent !== "number" || !Number.isFinite(record.usedPercent)) return null;
+	const startMs = parseIsoMs(record.startTime);
+	const endMs = parseIsoMs(record.endTime);
+	const windowSeconds =
+		startMs !== null && endMs !== null && endMs > startMs
+			? Math.round((endMs - startMs) / 1000)
+			: defaultWindowSeconds;
+	return {
+		percent: Math.min(100, Math.max(0, record.usedPercent)),
+		resetAtMs: endMs,
+		windowSeconds,
+	};
+};
+
+/** Nexus plan usage: the rolling window and the monthly included usage, both in used %. */
+export const parseNexusUsage = (json: unknown): NexusUsage => {
+	const record = json && typeof json === "object" ? (json as Record<string, unknown>) : {};
+	return {
+		rolling: parseNexusWindow(record.rollingWindow, NEXUS_ROLLING_WINDOW_SECONDS),
+		monthly: parseNexusWindow(record.monthly, NEXUS_MONTHLY_WINDOW_SECONDS),
+	};
+};
+
+async function fetchNexusUsage(auth: NexusAuth): Promise<NexusUsage> {
+	const json = await fetchJson(`${NEXUS_GATEWAY_URL}/v1/${auth.userName}/nexusPlanUsage`, {
+		Authorization: `Bearer ${auth.key}`,
+		Accept: "application/json",
+	});
+	const usage = parseNexusUsage(json);
+	if (!usage.rolling && !usage.monthly) throw new Error("nexus usage response missing quota windows");
+	return usage;
 }
 
 // --- Fetch helpers ---
@@ -636,7 +740,7 @@ const quotaObservations = (
 	observedAt: string,
 	accountAliases: Readonly<Record<string, string>> = {},
 ): QuotaObservation[] => {
-	const { go, codex, zai, grok } = snapshot;
+	const { go, codex, zai, grok, nexus } = snapshot;
 	const observations: QuotaObservation[] = [];
 	const create = (provider: string, windows: QuotaObservationWindow[]): void => {
 		if (windows.length === 0) return;
@@ -694,6 +798,24 @@ const quotaObservations = (
 			usedPercent: grok.percent,
 			resetAt: toObservationTimestamp(grok.resetAtMs),
 		}]);
+	}
+	if (nexus) {
+		const windows: QuotaObservationWindow[] = [];
+		if (nexus.rolling) {
+			windows.push({
+				kind: "rolling-5h",
+				usedPercent: nexus.rolling.percent,
+				resetAt: toObservationTimestamp(nexus.rolling.resetAtMs),
+			});
+		}
+		if (nexus.monthly) {
+			windows.push({
+				kind: "monthly",
+				usedPercent: nexus.monthly.percent,
+				resetAt: toObservationTimestamp(nexus.monthly.resetAtMs),
+			});
+		}
+		create("nexus", windows);
 	}
 	return observations;
 };
@@ -843,6 +965,7 @@ type UsageSnapshot = {
 	codex: CodexUsage | null;
 	zai: ZaiUsage | null;
 	grok: GrokUsage | null;
+	nexus: NexusUsage | null;
 };
 
 /**
@@ -852,8 +975,40 @@ type UsageSnapshot = {
  * Returns an empty array when nothing is displayable.
  */
 function buildWidgetLines(theme: WidgetTheme, snapshot: UsageSnapshot): string[] {
-	const { go, codex, zai, grok } = snapshot;
+	const { go, codex, zai, grok, nexus } = snapshot;
 	const lines: string[] = [];
+
+	// --- Nexus plan (rolling window and monthly included usage) ---
+	if (nexus) {
+		const nexusParts: string[] = [];
+		if (nexus.rolling) {
+			nexusParts.push(
+				renderWindow(
+					theme,
+					formatWindowSeconds(nexus.rolling.windowSeconds),
+					nexus.rolling.percent,
+					nexus.rolling.resetAtMs,
+					nexus.rolling.windowSeconds,
+					{ showReset: nexus.rolling.percent > 0, showElapsed: true },
+				),
+			);
+		}
+		if (nexus.monthly) {
+			nexusParts.push(
+				renderWindow(
+					theme,
+					formatWindowSeconds(nexus.monthly.windowSeconds),
+					nexus.monthly.percent,
+					nexus.monthly.resetAtMs,
+					nexus.monthly.windowSeconds,
+					{ showReset: true, showElapsed: true },
+				),
+			);
+		}
+		if (nexusParts.length > 0) {
+			lines.push(theme.fg("dim", "nexus ") + nexusParts.join(theme.fg("dim", " · ")));
+		}
+	}
 
 	// --- OpenCode Go (labels = window length: 5h rolling / 7d weekly / 1m monthly) ---
 	if (go) {
@@ -988,6 +1143,10 @@ export const __usageStatusInternals = {
 	fetchGrokUsage,
 	resolveXaiAuth,
 	parseGrokUsage,
+	parseNexusUsage,
+	fetchNexusUsage,
+	resolveNexusAuth,
+	resolveNexusKey,
 	quotaObservations,
 	subscriptionSnapshots,
 	writeSubscriptionSnapshots,
@@ -1006,6 +1165,7 @@ export default function usageStatusExtension(pi: ExtensionAPI) {
 		codex: null,
 		zai: null,
 		grok: null,
+		nexus: null,
 	};
 
 	const fetchAll = async (): Promise<UsageSnapshot & { errors: string[] }> => {
@@ -1014,6 +1174,7 @@ export default function usageStatusExtension(pi: ExtensionAPI) {
 			codex: null,
 			zai: null,
 			grok: null,
+			nexus: null,
 			errors: [],
 		};
 
@@ -1061,6 +1222,17 @@ export default function usageStatusExtension(pi: ExtensionAPI) {
 			result.errors.push("grok: no auth");
 		}
 
+		const nexusAuth = await resolveNexusAuth();
+		if (nexusAuth) {
+			try {
+				result.nexus = await fetchNexusUsage(nexusAuth);
+			} catch (error) {
+				result.errors.push(`nexus: ${error instanceof Error ? error.message : String(error)}`);
+			}
+		} else {
+			result.errors.push("nexus: no auth");
+		}
+
 		return result;
 	};
 
@@ -1078,7 +1250,7 @@ export default function usageStatusExtension(pi: ExtensionAPI) {
 		refreshing = true;
 		try {
 			const { errors: _errors, ...fetched } = await fetchAll();
-			const { go, codex, zai, grok } = fetched;
+			const { go, codex, zai, grok, nexus } = fetched;
 			const observations = quotaObservations(fetched, new Date().toISOString(), await resolveQuotaAccountAliases());
 			try {
 				await appendQuotaObservations(observations);
@@ -1094,6 +1266,7 @@ export default function usageStatusExtension(pi: ExtensionAPI) {
 			if (codex) last.codex = codex;
 			if (zai) last.zai = zai;
 			if (grok) last.grok = grok;
+			if (nexus) last.nexus = nexus;
 			// A failed source keeps its previous snapshot.
 			renderWidget(ctx);
 		} finally {

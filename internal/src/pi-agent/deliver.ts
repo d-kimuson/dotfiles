@@ -34,6 +34,7 @@ const SUPPORTED_PROVIDERS = [
   "anthropic",
   "zai",
   "xai",
+  "fireworks",
 ] as const
 
 const AGENT_MODEL_PROFILES = {

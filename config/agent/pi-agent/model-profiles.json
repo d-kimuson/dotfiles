@@ -1,10 +1,12 @@
 {
-  "_comment": "2026-12-11: すべてのプロファイルと scoped で opencode-go/muse-ember-1.1-free を deepseek の前に置き、既定にした。deepseek は muse-ember の無料提供が終わったときの戻し先として 2 番目に残す。muse-ember は minimal〜max の思考レベルを受け付ける。2026-10-29: scoped に openai-codex/gpt-6.1-terra と openai-codex/gpt-6-luna を戻した。scoped はモデル切り替えの選択肢 (settings.json の enabledModels) になるため、deepseek だけだと切り替え先が無くなる。2026-10-24: 既定モデルとすべての SubAgent プロファイルを opencode-go/deepseek-v4.1-flash に統一した。grok-4.7・glm・gemini などの他のモデルは選択肢から外している。deepseek は off/medium/xhigh の思考レベルを受け付けないため、プロファイルには low/high/max だけを書く。opencode-go の deepseek-v4.1-flash は 2026-10-19 以降 V4.1-Flash-1017 checkpoint を提供している (OpenCode の告知)。models.dev が表示する release 2026-09-10 はモデル ID のメタデータであり、/v1/models も checkpoint を返さないので、レジストリの日付から古いビルドだと判断しないこと。",
+  "_comment": "2026-12-21: Fireworks の deepseek-v4p1-flash-1214-ultrafast を既定にすると、長い文脈で text/thinking が周期的な反復に退化して maxTokens まで出力するループが頻発したため、既定を opencode-go/deepseek-v4.1-flash に戻した。切り分け用に Fireworks の standard (1214) と ultrafast (1214) は scoped に戻して残す。2026-12-11: すべてのプロファイルと scoped で opencode-go/muse-ember-1.1-free を deepseek の前に置き、既定にした。deepseek は muse-ember の無料提供が終わったときの戻し先として 2 番目に残す。muse-ember は minimal〜max の思考レベルを受け付ける。2026-10-29: scoped に openai-codex/gpt-6.1-terra と openai-codex/gpt-6-luna を戻した。scoped はモデル切り替えの選択肢 (settings.json の enabledModels) になるため、deepseek だけだと切り替え先が無くなる。2026-10-24: 既定モデルとすべての SubAgent プロファイルを opencode-go/deepseek-v4.1-flash に統一した。grok-4.7・glm・gemini などの他のモデルは選択肢から外している。deepseek は off/medium/xhigh の思考レベルを受け付けないため、プロファイルには low/high/max だけを書く。opencode-go の deepseek-v4.1-flash は 2026-10-19 以降 V4.1-Flash-1017 checkpoint を提供している (OpenCode の告知)。models.dev が表示する release 2026-09-10 はモデル ID のメタデータであり、/v1/models も checkpoint を返さないので、レジストリの日付から古いビルドだと判断しないこと。",
   "scoped": [
-    "opencode-go/muse-ember-1.1-free",
     "opencode-go/deepseek-v4.1-flash",
+    "opencode-go/muse-ember-1.1-free",
     "openai-codex/gpt-6.1-terra",
-    "openai-codex/gpt-6-luna"
+    "openai-codex/gpt-6-luna",
+    "fireworks/accounts/fireworks/models/deepseek-v4p1-flash-1214",
+    "fireworks/accounts/fireworks/routers/deepseek-v4p1-flash-1214-ultrafast"
   ],
   "hard": [
     "opencode-go/muse-ember-1.1-free:max",
@@ -15,8 +17,8 @@
     "opencode-go/deepseek-v4.1-flash:max"
   ],
   "medium": [
-    "opencode-go/muse-ember-1.1-free:high",
-    "opencode-go/deepseek-v4.1-flash:high"
+    "opencode-go/deepseek-v4.1-flash:high",
+    "opencode-go/muse-ember-1.1-free:high"
   ],
   "light": [
     "opencode-go/muse-ember-1.1-free:low",

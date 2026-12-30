@@ -11,12 +11,15 @@
     "noEmit": true
   },
   "include": ["src", "../chezmoi/dot_claude/hooks/language-guard"],
-  // usage-status.test.ts / self-compact.test.ts / language-guard/pi-extension.test.ts import the pi extensions distributed to
-  // ~/.pi/agent/extensions/, which are written against the pi runtime's own
-  // coding style (not @tsconfig/strictest) and depend on types provided by
+  // usage-status.test.ts / response-speed.test.ts / self-compact.test.ts / language-guard/pi-extension.test.ts
+  // import the pi extensions distributed to ~/.pi/agent/extensions/, which are written against the pi
+  // runtime's own coding style (not @tsconfig/strictest) and depend on types provided by
   // the pi runtime. They are exercised via `npx vitest run`, not tsc.
   "exclude": [
     "src/pi-agent/usage-status.test.ts",
+    "src/pi-agent/response-speed.test.ts",
+    "src/pi-agent/custom-footer.test.ts",
+    "src/pi-agent/loop-guard.test.ts",
     "src/pi-agent/self-compact.test.ts",
     "src/language-guard/pi-extension.test.ts"
   ]

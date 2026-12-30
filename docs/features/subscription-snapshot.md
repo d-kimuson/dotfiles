@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | `claude-code.json` | `chezmoi/dot_claude/executable_statusline.sh` (stdin の `rate_limits`) | Claude Code の statusline の再描画 |
 | `agy.json` | `chezmoi/dot_gemini/antigravity-cli/executable_statusline.sh` (stdin の `quota`) | agy の statusline の再描画 |
-| `opencode-go.json`・`codex.json`・`zai.json`・`xai.json` | `chezmoi/private_dot_pi/private_agent/extensions/usage-status.ts` | Pi の quota の再取得 (`docs/features/llm-usage-observation.md`) |
+| `opencode-go.json`・`codex.json`・`zai.json`・`xai.json`・`nexus.json` | `chezmoi/private_dot_pi/private_agent/extensions/usage-status.ts` | Pi の quota の再取得 (`docs/features/llm-usage-observation.md`) |
 
 どのツールも起動していない間は更新されない。読む側は `observedAt` で値の古さを判断する。
 

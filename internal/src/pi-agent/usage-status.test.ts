@@ -8,6 +8,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
+import { createHash } from "node:crypto"
 import { mkdtemp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
@@ -19,6 +20,9 @@ const {
   fetchGrokUsage,
   resolveXaiAuth,
   parseGrokUsage,
+  parseNexusUsage,
+  fetchNexusUsage,
+  resolveNexusAuth,
   quotaObservations,
   subscriptionSnapshots,
   writeSubscriptionSnapshots,
@@ -627,5 +631,143 @@ describe("buildWidgetLines", () => {
 
 		expect(lines).toHaveLength(4)
 		expect(lines.join("\n")).not.toContain("n/a")
+	})
+
+	it("adds the Nexus plan line with its rolling window and monthly included usage", () => {
+		const lines = buildWidgetLines(theme, {
+			go: null,
+			codex: null,
+			zai: null,
+			grok: null,
+			nexus: {
+				rolling: { percent: 1.7, resetAtMs: Date.parse("2026-12-20T23:52:13Z"), windowSeconds: 5 * 60 * 60 },
+				monthly: { percent: 0.34, resetAtMs: Date.parse("2026-12-28T00:00:00Z"), windowSeconds: 8 * 24 * 60 * 60 },
+			},
+		})
+
+		expect(lines).toHaveLength(1)
+		expect(lines[0]).toContain("nexus 5h 2%")
+		expect(lines[0]).toContain("8d 0%")
+	})
+})
+
+describe("Nexus plan usage", () => {
+	const nexusPlanUsageResponse = (): unknown => ({
+		monthly: { startTime: "2026-12-20T00:00:00Z", endTime: "2026-12-28T00:00:00Z", usedPercent: 0.34 },
+		rollingWindow: { startTime: "2026-12-20T18:52:13Z", endTime: "2026-12-20T23:52:13Z", usedPercent: 1.7 },
+	})
+
+	beforeEach(async () => {
+		homeDir = await mkdtemp(testRootPrefix)
+		await mkdir(path.join(homeDir, ".pi", "agent"), { recursive: true })
+		await mkdir(path.join(homeDir, ".nexus"), { recursive: true })
+		process.env["HOME"] = homeDir
+	})
+
+	afterEach(async () => {
+		vi.unstubAllEnvs()
+		vi.unstubAllGlobals()
+		delete process.env["HOME"]
+		await rm(homeDir, { recursive: true, force: true })
+	})
+
+	it("parses both windows and derives their lengths from start and end", () => {
+		const usage = parseNexusUsage(nexusPlanUsageResponse())
+
+		expect(usage.rolling).toEqual({
+			percent: 1.7,
+			resetAtMs: Date.parse("2026-12-20T23:52:13Z"),
+			windowSeconds: 5 * 60 * 60,
+		})
+		expect(usage.monthly).toEqual({
+			percent: 0.34,
+			resetAtMs: Date.parse("2026-12-28T00:00:00Z"),
+			windowSeconds: 8 * 24 * 60 * 60,
+		})
+	})
+
+	it("ignores windows without a percentage", () => {
+		expect(parseNexusUsage({ monthly: { startTime: "2026-12-20T00:00:00Z" } })).toEqual({
+			rolling: null,
+			monthly: null,
+		})
+		expect(parseNexusUsage(null)).toEqual({ rolling: null, monthly: null })
+	})
+
+	it("fetches the plan usage with the signed-in user resource", async () => {
+		const fetchMock = vi.fn(async () => jsonResponse(nexusPlanUsageResponse()))
+		vi.stubGlobal("fetch", fetchMock)
+
+		const usage = await fetchNexusUsage({
+			key: "fw_test_key_value",
+			userName: "accounts/dev-kimuson/users/dev-kimuson",
+		})
+
+		expect(usage.rolling?.percent).toBe(1.7)
+		const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+		expect(url).toBe(
+			"https://api.fireworks.ai/v1/accounts/dev-kimuson/users/dev-kimuson/nexusPlanUsage",
+		)
+		expect((init.headers as Record<string, string>).Authorization).toBe("Bearer fw_test_key_value")
+	})
+
+	it("throws when the response has no usable window", async () => {
+		vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({})))
+
+		await expect(
+			fetchNexusUsage({ key: "fw_test_key_value", userName: "accounts/a/users/u" }),
+		).rejects.toThrow("nexus usage response missing quota windows")
+	})
+
+	it("reads the user resource from Nexus's minted key record", async () => {
+		const key = "fw_test_key_value"
+		const fingerprint = createHash("sha256").update(key).digest("hex")
+		await writeFile(
+			path.join(homeDir, ".pi", "agent", "auth.json"),
+			JSON.stringify({ fireworks: { type: "api_key", key } }),
+			"utf-8",
+		)
+		await writeFile(
+			path.join(homeDir, ".nexus", "minted-key.json"),
+			JSON.stringify({ userName: "accounts/dev-kimuson/users/dev-kimuson", keyFingerprint: fingerprint }),
+			"utf-8",
+		)
+
+		expect(await resolveNexusAuth()).toEqual({
+			key,
+			userName: "accounts/dev-kimuson/users/dev-kimuson",
+		})
+	})
+
+	it("returns null without a Fireworks key", async () => {
+		expect(await resolveNexusAuth()).toBeNull()
+	})
+
+	it("records Nexus windows as quota observations and a subscription snapshot", () => {
+		const observations = quotaObservations(
+			{
+				go: null,
+				codex: null,
+				zai: null,
+				grok: null,
+				nexus: parseNexusUsage(nexusPlanUsageResponse()),
+			},
+			"2026-12-20T19:00:00.000Z",
+		)
+
+		expect(observations).toEqual([
+			{
+				schemaVersion: 1,
+				kind: "quota_observation",
+				observedAt: "2026-12-20T19:00:00.000Z",
+				provider: "nexus",
+				accountAlias: "default",
+				windows: [
+					{ kind: "rolling-5h", usedPercent: 1.7, resetAt: "2026-12-20T23:52:13.000Z" },
+					{ kind: "monthly", usedPercent: 0.34, resetAt: "2026-12-28T00:00:00.000Z" },
+				],
+			},
+		])
+		expect(subscriptionSnapshots(observations).map(({ name }) => name)).toEqual(["nexus"])
 	})
 })
