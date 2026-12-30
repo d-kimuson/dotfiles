@@ -131,6 +131,7 @@ fi
 
 ```bash
 chezmoi update --apply=false \
+  && mkdir -p ~/.claude/hooks \
   && chezmoi apply ~/.agents ~/.claude/CLAUDE.md ~/.local/bin/ah ~/.claude/hooks/mise-shims.sh \
   && ~/.local/bin/ah commands deliver \
   && ~/.local/bin/ah doctor
