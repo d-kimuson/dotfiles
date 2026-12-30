@@ -30,7 +30,7 @@ Claude Code、Codex、Pi、Command Code、Antigravity CLI の設定は、chezmoi
 
 ### Claude Code on the web での利用
 
-Claude Code on the web では、`chezmoi apply ~/.agents ~/.claude/CLAUDE.md ~/.local/bin/ah` と `~/.agents/config/providers.local.json`（`transport: "claude-code"`, `providers: ["claude-code"]`）および `ah commands deliver` で配布する。`ah models` と `ah transport` が環境設定に応じて自動的に Claude Code 単体向けに絞られるため、コピー配布やファイル除外は不要である。
+Claude Code on the web では、`chezmoi apply ~/.agents ~/.claude/CLAUDE.md ~/.local/bin/ah ~/.claude/hooks/mise-shims.sh` と `~/.agents/config/providers.local.json`（`transport: "claude-code"`, `providers: ["claude-code"]`）および `ah commands deliver` で配布する。`ah models` と `ah transport` が環境設定に応じて自動的に Claude Code 単体向けに絞られるため、コピー配布やファイル除外は不要である。
 
 セットアップスクリプトと更新手順の正本は [docs/claude-code-generic-env.md](claude-code-generic-env.md) を参照する。
 

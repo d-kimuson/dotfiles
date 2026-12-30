@@ -52,7 +52,9 @@ chezmoi init https://github.com/d-kimuson/dotfiles.git
 
 # Apply only the agent harness targets: a full apply would overwrite ~/.gitconfig
 # and break the cloud environment's git setup (commit signing, proxy).
-chezmoi apply ~/.agents ~/.claude/CLAUDE.md ~/.local/bin/ah
+# ~/.local/bin/ah runs through ~/.claude/hooks/mise-shims.sh, so apply it too.
+mkdir -p ~/.claude/hooks
+chezmoi apply ~/.agents ~/.claude/CLAUDE.md ~/.local/bin/ah ~/.claude/hooks/mise-shims.sh
 
 # Lock this environment to single-provider Claude Code transport.
 # `ah models` automatically filters `~/.agents/config/models.json` to `claude-code` only,
@@ -129,7 +131,7 @@ fi
 
 ```bash
 chezmoi update --apply=false \
-  && chezmoi apply ~/.agents ~/.claude/CLAUDE.md ~/.local/bin/ah \
+  && chezmoi apply ~/.agents ~/.claude/CLAUDE.md ~/.local/bin/ah ~/.claude/hooks/mise-shims.sh \
   && ~/.local/bin/ah commands deliver \
   && ~/.local/bin/ah doctor
 ```
