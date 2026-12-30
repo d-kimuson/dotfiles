@@ -13,3 +13,5 @@ shell/env-secrets.sh
 node_modules/
 .vitest/
 .pnpm-store/
+
+docs/tmp
